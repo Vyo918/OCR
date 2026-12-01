@@ -115,20 +115,25 @@ def _english_prose(ans: str) -> bool:
 
 _REPEAT_TOKEN = re.compile(r"\s+|\S")
 _WS = re.compile(r"\s*")
-_REPEAT = re.compile(r"(.{8,300}?)\1{3,}")   # ponytail: O(n*300) regex scan; fine for answers of ~20 KB, suffix automaton if they grow
+_REPEAT = re.compile(r"(.{8,300}?)\1{3,}", re.S)   # ponytail: O(n*300) regex scans, fine for ~20 KB answers
+_RUNAWAY = re.compile(r"(.{8,300}?)\1{3,}(.{0,300})\Z", re.S)
 _REPEAT_NOTE = "\n（回答重複，已截斷）"
 
 
 def cut_repetition(text: str) -> tuple[str, bool]:
-    """Cut `text` after the first span of 8-300 chars that repeats back-to-back 4+ times (whitespace runs compare equal).
+    """Cut a runaway loop. A loop runs to the end of `text`: a span of 8-300 chars repeated back-to-back 4+ times, then at
+    most a partial copy (whitespace runs compare equal); a repeat followed by other text is the model's own list and stays.
+    The cut keeps text up to the first copy of the earliest 4x repeat, since the model may drift (图 -> 圖) mid-loop.
     Returns (text, True) when it cut, else (text, False)."""
     norm, ends = [], []
     for m in _REPEAT_TOKEN.finditer(text):
         norm.append(" " if m.group().isspace() else m.group())
         ends.append(m.end())
-    hit = _REPEAT.search("".join(norm))
-    if not hit:
+    norm = "".join(norm)
+    tail = _RUNAWAY.search(norm)
+    if not tail or not tail.group(1).startswith(tail.group(2)):
         return text, False
+    hit = _REPEAT.search(norm)
     end = _WS.match(text, ends[hit.start() + len(hit.group(1)) - 1]).end()   # keep the whitespace that separates the first occurrence from the next
     return text[:end] + _REPEAT_NOTE, True
 

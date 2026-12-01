@@ -19,7 +19,7 @@ class CutRepetitionTests(unittest.TestCase):
         self.assertEqual(cut, PREFIX + LOOP + NOTE)
 
     def test_whitespace_differences_between_repeats_are_ignored(self):
-        text = "前言\n" + "alpha beta" + "alpha  beta" + "alpha\nbeta" + "alpha beta" + " 結尾"
+        text = "前言\n" + "alpha beta" + "alpha  beta" + "alpha\nbeta" + "alpha beta" + "alp"
         cut, flagged = cut_repetition(text)
         self.assertTrue(flagged)
         self.assertEqual(cut, "前言\nalpha beta" + NOTE)
@@ -31,6 +31,11 @@ class CutRepetitionTests(unittest.TestCase):
                     "There are 3 tanks in use, 89.11 m3 each [00#585]."):
             with self.subTest(ans=ans):
                 self.assertEqual(cut_repetition(ans), (ans, False))
+
+    def test_repeat_followed_by_a_conclusion_is_kept(self):
+        rows = "- 需要揚程 = 8.89m × 1.2 = 10.7m\n" * 4
+        ans = "依據：\n" + rows + "\n結論：揚程要求是 >17 M。"
+        self.assertEqual(cut_repetition(ans), (ans, False))
 
 
 class AnswerLoopTests(unittest.TestCase):
