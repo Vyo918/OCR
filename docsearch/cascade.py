@@ -12,14 +12,18 @@ labels score 0.58-0.73, correct ones 0.83-0.97), so:
 """
 from __future__ import annotations
 
+import multiprocessing
+import threading
 import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 
 from PIL import Image
 
-from . import config, timing
+from . import config, progress, timing
 from .device import empty_cache
 from .engines import make
-from .ocr_ingest import inside, iou, merge_overlap, read_page, tiles
+from .ocr_ingest import ingest_image, inside, iou, merge_overlap, read_page, tiles
 
 # Share of a page's OCR time spent in the PP-OCR pass; measured once on an RTX 3060 (139 of 210 s; the rest is the
 # VLM load plus re-reads). Only shapes the progress bar, never the OCR result.
@@ -31,13 +35,45 @@ def looped(text: str) -> bool:
     return len(text) >= 12 and len(set(text.replace(" ", ""))) <= max(2, len(text) // 8)
 
 
+class VlmPool:
+    """`workers` processes, each holding one slow VLM built by `factory` once. Tiles of every page queue here in
+    submission order. Each result is (start, found, end) on the wall clock, so a page's VLM span can be timed."""
+
+    def __init__(self, factory, workers: int):
+        self._ex = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"),
+                                       initializer=_init_worker, initargs=(factory,))
+
+    def submit(self, crop: Image.Image):
+        return self._ex.submit(_spot_tile, crop)
+
+    def close(self):
+        self._ex.shutdown(wait=True, cancel_futures=True)
+
+
+_slow = None   # the worker process's VLM, set by _init_worker
+
+
+def _init_worker(factory):
+    global _slow
+    _slow = factory()
+
+
+def _spot_tile(crop: Image.Image):
+    start = time.time()
+    found = _slow.spot(crop)
+    return start, found, time.time()
+
+
+
 class Cascade:
-    def __init__(self, fast: str = "ppocrv6-m-u20", slow: str = "hunyuan", min_score: float = 0.75, min_lines: int = 2):
+    pool = None   # class default for instances built without __init__ (the batch tests do that)
+    def __init__(self, fast: str = "ppocrv6-m-u20", slow: str = "hunyuan", min_score: float = 0.75, min_lines: int = 2, pool=None):
         self.fast, self._slow_name = make(fast), slow
         self.slow = None                      # loaded on first use: pages PP-OCR reads confidently never touch the GPU model
         self.min_score, self.min_lines = min_score, min_lines
         self.tile, self.overlap = self.fast.tile, self.fast.overlap
         self.stats: dict = {}
+        self.pool = pool   # a VlmPool when DOCSEARCH_VLM_WORKERS > 1: tiles go to its processes and self.slow stays unloaded
 
     def read_page(self, page: Image.Image, name: str = "", limit: int | None = None, on_tile=None,
                   on_fraction=None) -> list[dict]:
@@ -62,23 +98,26 @@ class Cascade:
             return base
         if on_fraction:
             on_fraction(PASS1_SHARE)
-        with timing.stage(config.OCR_DIR.parent, name, "vlm_reread"):
-            if self.slow is None:
-                self.slow = make(self._slow_name)
-            vlm: list[dict] = []
-            batched = config.VLM_BATCH > 1 and hasattr(self.slow, "spot_batch")
-            step = config.VLM_BATCH if batched else 1
-            for start in range(0, len(todo), step):
-                group = todo[start:start + step]
-                for (x0, y0, _, _), found in zip(group, self._spot_group([page.crop(t) for t in group], batched)):
-                    for text, (a, b, c, d), _ in found:
-                        if not looped(text):
-                            vlm.append({"doc": name, "text": text, "bbox": [round(x0 + a), round(y0 + b), round(x0 + c), round(y0 + d)]})
-                n = start + len(group)
-                if on_tile:
-                    on_tile(n, len(todo), len(vlm))
-                if on_fraction:
-                    on_fraction(PASS1_SHARE + (1 - PASS1_SHARE) * n / len(todo))
+        if self.pool is not None:
+            vlm = self._spot_pooled(page, name, todo, on_tile, on_fraction)
+        else:
+            with timing.stage(config.OCR_DIR.parent, name, "vlm_reread"):
+                if self.slow is None:
+                    self.slow = make(self._slow_name)
+                vlm: list[dict] = []
+                batched = config.VLM_BATCH > 1 and hasattr(self.slow, "spot_batch")
+                step = config.VLM_BATCH if batched else 1
+                for start in range(0, len(todo), step):
+                    group = todo[start:start + step]
+                    for (x0, y0, _, _), found in zip(group, self._spot_group([page.crop(t) for t in group], batched)):
+                        for text, (a, b, c, d), _ in found:
+                            if not looped(text):
+                                vlm.append({"doc": name, "text": text, "bbox": [round(x0 + a), round(y0 + b), round(x0 + c), round(y0 + d)]})
+                    n = start + len(group)
+                    if on_tile:
+                        on_tile(n, len(todo), len(vlm))
+                    if on_fraction:
+                        on_fraction(PASS1_SHARE + (1 - PASS1_SHARE) * n / len(todo))
         with timing.stage(config.OCR_DIR.parent, name, "seam_merge"):
             out = self.arbitrate(base, merge_overlap(vlm))
         self.stats["seconds"] = round(time.time() - t0)
@@ -93,6 +132,24 @@ class Cascade:
             print(f"  batched VLM call on {len(crops)} tiles failed ({e!r}); re-reading them one at a time", flush=True)
             empty_cache()
             return [self.slow.spot(c) for c in crops]
+
+    def _spot_pooled(self, page: Image.Image, name: str, todo: list, on_tile, on_fraction) -> list[dict]:
+        """Tiles go to the shared VLM pool. Results are read in tile order, so the lines are those of the serial path."""
+        futures = [self.pool.submit(page.crop(t)) for t in todo]
+        vlm: list[dict] = []
+        spans = []
+        for n, ((x0, y0, _, _), future) in enumerate(zip(todo, futures), 1):
+            start, found, end = future.result()
+            spans.append((start, end))
+            for text, (a, b, c, d), _ in found:
+                if not looped(text):
+                    vlm.append({"doc": name, "text": text, "bbox": [round(x0 + a), round(y0 + b), round(x0 + c), round(y0 + d)]})
+            if on_tile:
+                on_tile(n, len(todo), len(vlm))
+            if on_fraction:
+                on_fraction(PASS1_SHARE + (1 - PASS1_SHARE) * n / len(todo))
+        timing.record(config.OCR_DIR.parent, name, "vlm_reread", max(e for _, e in spans) - min(s for s, _ in spans))
+        return vlm
 
     def arbitrate(self, base: list[dict], vlm: list[dict]) -> list[dict]:
         drop: set[int] = set()
@@ -120,3 +177,36 @@ class Cascade:
         for e in (self.fast, self.slow):
             if e is not None and hasattr(e, "close"):
                 e.close()
+
+
+def ingest_parallel(pending: list, limit: int | None, workers: int, slow_factory=None) -> list[Path]:
+    """Read the uncached pages of `pending` ([(name, img, out, cached)]) with `workers` pages at once. Each page runs its
+    PP-OCR pass in a thread with its own engine; all their VLM tiles share one pool of `workers` processes. Returns the
+    outputs in `pending` order. Progress is the sum of the pages' fractions, so it only grows."""
+    page_count = sum(not cached for _, _, _, cached in pending)
+    fractions = [0.0] * len(pending)
+    lock = threading.Lock()
+
+    def reporter(i: int):
+        def report(fraction: float):
+            with lock:
+                fractions[i] = fraction
+                progress.report("ocr", round(1000 * sum(fractions)), 1000 * page_count, None)
+        return report
+
+    def read_one(i: int, name: str, img: Path) -> Path:
+        engine = Cascade(pool=pool)   # the same engine as REGISTRY["hybrid"]
+        try:
+            return ingest_image(name, img, engine, config.OCR_DIR, limit, report=reporter(i))
+        finally:
+            engine.close()
+
+    pool = VlmPool(slow_factory or partial(make, "hunyuan"), workers)
+    pages = ThreadPoolExecutor(workers)
+    try:
+        futures = [None if cached else pages.submit(read_one, i, name, img) for i, (name, img, _, cached) in enumerate(pending)]
+        return [out if f is None else f.result() for (_, _, out, _), f in zip(pending, futures)]
+    finally:
+        # Pool first: its queued tiles are cancelled, so a failed page does not leave the other pages' tiles to run.
+        pool.close()
+        pages.shutdown(wait=True, cancel_futures=True)

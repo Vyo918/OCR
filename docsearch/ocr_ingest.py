@@ -138,10 +138,12 @@ def read_page(page: Image.Image, engine, name: str = "", limit: int | None = Non
 
 
 def ingest_image(name: str, img_path: Path, engine, out_dir: Path, limit: int | None = None,
-                 page_index: int = 0, page_count: int = 1) -> Path:
+                 page_index: int = 0, page_count: int = 1, report=None) -> Path:
     page = Image.open(img_path).convert("RGB")
     t0 = time.time()
     def report_fraction(fraction):
+        if report is not None:
+            return report(fraction)
         progress.report('ocr', round(1000 * (page_index + fraction)), 1000 * page_count, None)
     def on_tile(n, total, k):
         if total:
@@ -180,7 +182,7 @@ def is_current(out: Path, img: Path) -> bool:
     return json.loads(out.read_text()).get("engine") == config.OCR_ENGINE
 
 
-def ingest(paths: list[Path], limit: int | None = None, force: bool = False) -> list[Path]:
+def ingest(paths: list[Path], limit: int | None = None, force: bool = False, slow_factory=None) -> list[Path]:
     """OCR every page of the given PDFs / images (folders allowed). Pages already read by the same engine are reused."""
     srcs = collect_inputs(paths)
     if not srcs:
@@ -194,6 +196,9 @@ def ingest(paths: list[Path], limit: int | None = None, force: bool = False) -> 
             print(f"[{name}] OCR cached ({config.OCR_ENGINE}) -> {out}", flush=True)
         pending.append((name, img, out, cached))
     page_count = sum(not cached for _, _, _, cached in pending)
+    if page_count and config.OCR_ENGINE == "hybrid" and config.VLM_WORKERS > 1:
+        from .cascade import ingest_parallel   # cascade imports this module, so the import waits until here
+        return ingest_parallel(pending, limit, config.VLM_WORKERS, slow_factory)
     engine, outs, finished = None, [], 0
     try:
         for name, img, out, cached in pending:
