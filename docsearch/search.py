@@ -113,6 +113,26 @@ def _english_prose(ans: str) -> bool:
     return not _NOT_FOUND.fullmatch(text) and not _cjk_ok(text) and len(_LOWER_WORD.findall(text)) >= 4
 
 
+_REPEAT_TOKEN = re.compile(r"\s+|\S")
+_WS = re.compile(r"\s*")
+_REPEAT = re.compile(r"(.{8,300}?)\1{3,}")   # ponytail: O(n*300) regex scan; fine for answers of ~20 KB, suffix automaton if they grow
+_REPEAT_NOTE = "\n（回答重複，已截斷）"
+
+
+def cut_repetition(text: str) -> tuple[str, bool]:
+    """Cut `text` after the first span of 8-300 chars that repeats back-to-back 4+ times (whitespace runs compare equal).
+    Returns (text, True) when it cut, else (text, False)."""
+    norm, ends = [], []
+    for m in _REPEAT_TOKEN.finditer(text):
+        norm.append(" " if m.group().isspace() else m.group())
+        ends.append(m.end())
+    hit = _REPEAT.search("".join(norm))
+    if not hit:
+        return text, False
+    end = _WS.match(text, ends[hit.start() + len(hit.group(1)) - 1]).end()   # keep the whitespace that separates the first occurrence from the next
+    return text[:end] + _REPEAT_NOTE, True
+
+
 class Engine:
     def __init__(self, index_dir: Path | None = None, only: set[str] | None = None):
         """`only`: restrict retrieval to these document names (the files the user pointed at)."""
@@ -179,7 +199,8 @@ class Engine:
         from .progress import report
         report('reason', 0, None, 'tokens')
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        extra = {**_seed(self.seed), "max_tokens": max_new_tokens + answer_tokens}
+        max_out = answer_tokens if config.LLM_THINK == "off" else max_new_tokens + answer_tokens
+        extra = {**_seed(self.seed), "max_tokens": max_out}
         if config.LLM_THINK != "default":
             extra["chat_template_kwargs"] = {"enable_thinking": config.LLM_THINK == "on"}
         reasoning, content, finish = _stream(msgs, extra)
@@ -388,6 +409,7 @@ class Engine:
             else:
                 verdict, ans, reasoning, ev = self._verify(question, cand, best, ev, fx, system, user, ans, reasoning, rr, lock)
         answer_raw = ans
+        ans, cut = cut_repetition(ans)
         ans, lang = self._lang_guard(question, ans)
         ans = calc.fill(ans)
         if os.environ.get("DOCSEARCH_ANSWER_FORMAT", "1") == "1":
@@ -417,6 +439,8 @@ class Engine:
             result["verify"] = verdict
         if lang:
             result["lang_guard"] = lang
+        if cut:
+            result["truncated"] = True
         return result
 
     def _lang_guard(self, question: str, ans: str) -> tuple[str, dict | None]:
