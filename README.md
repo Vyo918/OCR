@@ -81,6 +81,8 @@ The models and engines table has an All / LLM / OCR / Reranker / Embedding selec
 | `DOCSEARCH_LLM_API_KEY` | optional bearer token sent to that server | empty |
 | `DOCSEARCH_LLM_MODEL` | model name sent in the request (and the id recorded in benchmark results) | `Qwen/Qwen3-4B-Thinking-2507` |
 | `DOCSEARCH_LLM_THINK` | HTTP backend thinking mode: `default` uses the server default, `on` enables thinking, `off` disables it | `default` |
+| `DOCSEARCH_PRESENCE_PENALTY` | HTTP think-off presence penalty; `0` omits it | `1.0` |
+| `DOCSEARCH_RETRY_PRESENCE_PENALTY` | HTTP think-off presence penalty for the one retry after a repeating answer; retry also uses repetition penalty `1.1` | `1.5` |
 | `DOCSEARCH_CONTEXT` | `chunks`: the top-`DOCSEARCH_TOP` reranked chunks; `sheet`: every block and section chunk of every sheet, the same text for each question | `chunks` |
 | `DOCSEARCH_FACTS` | `0` turns off the matching parsed drawing rows and code-computed results that are added to the prompt; on by default after a paired test on 40 questions not used in development (MODELS.md section 5) | `1` |
 | `DOCSEARCH_ABSENT_GUARD` | `0` turns off the absent-equipment check. When on, a question naming a pump, blower, fan, dosing machine, flow meter or mixer that no OCR line in the index carries is answered NOT FOUND, listing the nearest drawing items, without retrieval or the LLM. Location words in between and OCR-dropped characters still count as present (`docsearch/absent.py`) | `1` |
@@ -270,6 +272,6 @@ Family-only questions keep the usual retrieval order.
 
 - OCR of the tiny coloured pipe labels on the raft sheet is the weak spot (MODEL_SELECTION.md sections 4.3-4.4): the cascade reads their sizes and counts but still garbles the words (`連通管` -> `通氧管`), and HunyuanOCR sometimes writes Simplified script. Always check the evidence crops for numbers that matter.
 - Answers come from printed text only: the system does not count drawn symbols and does not read dimensions off the geometry.
-- The LLM is sampled (fixed seed, temperature 0.6); wording can differ slightly between runs. A question takes minutes on an RTX 3060 (the Thinking model reasons before it answers).
+- The LLM is sampled; HTTP think-off uses temperature 0.7, while thinking uses 0.6. Wording can differ between runs. A question takes minutes on an RTX 3060 (the Thinking model reasons before it answers).
 - The benchmark is a small development demonstration, not statistical accuracy evidence. Human-reference wording means assistant-read visual references, not independent engineer validation; see [BENCHMARK.md](BENCHMARK.md).
 - `HF_HUB_OFFLINE=1` disables Hugging Face fetches only; prefetch all weights. It does not block the network or RapidOCR missing-ONNX downloads. Use Docker network controls for actual isolation. The baked-weight image variant and cross-machine restore were not tested.
