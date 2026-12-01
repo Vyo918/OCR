@@ -1,16 +1,21 @@
 {
  "schema_version": 1,
-"as_of": "2026-11-27",
+"as_of": "2026-12-01",
  "project": "OCR + QA system for two scanned Taiwanese MEP drawings",
  "default": {
-  "headline": "Qwen3-4B-Thinking 4-bit (MLX) reader on the Mac mini (default deployment machine), hybrid OCR, fact rows on, answer formatting on: the code on main.",
-  "llm": "mlx-community/Qwen3-4B-Thinking-2507-4bit",
+  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, on the Mac web service; hybrid OCR and fact rows on, code d003f0e.",
+  "llm": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "ocr": "hybrid PP-OCRv6-m-u20 + HunyuanOCR on unsure tiles",
   "top_k": 12,
   "seed": 0,
   "facts": true,
-  "runtime": "Mac mini M4 24 GB (default deployment machine): Qwen3-4B-Thinking-2507 4-bit via mlx_lm.server, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web. Quality was measured on the RTX 3060 benchmark workstation and, for the current code, on the Mac.",
+  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code d003f0e, DOCSEARCH_VLM_WORKERS=2.",
   "measured": [
+   {
+    "scope": "Mac, code f57bdb5, all 150 questions, Instruct think off",
+    "hand": "139 / 7 / 4",
+    "seconds": "16 s/question (3 workers)"
+   },
    {
     "scope": "Mac, current code c0190f1, 146 correct-context questions",
     "hand": "128 / 7 / 11",
@@ -37,7 +42,7 @@
     "seconds": "Mac timing: see the pipeline trace page"
    }
   ],
-  "hand_score": "Current code on the Mac: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150. Earlier: fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
+  "hand_score": "Instruct on the Mac, code f57bdb5: 139 / 7 / 4 on 150. Earlier Thinking baseline: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
   "caveat": "150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
   "pipeline": [
    {
@@ -140,7 +145,7 @@
    },
    {
     "stage": "15 LLM",
-    "component": "Qwen/Qwen3-4B-Thinking-2507",
+    "component": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
     "version": "bf16 via transformers on MPS (Mac mini, default deployment machine)",
     "params": "thinking cap 7000 tokens; answer cap 1500; temperature 0.6; top_p 0.95; top_k 20; seed 0",
     "role": "Reader and answer writer"
@@ -169,10 +174,10 @@
   ]
  },
  "best": {
-  "run": "facts-ab/current-40",
-  "label": "4B + fact rows, top-12, current code (selection fix, v1.4)",
-  "hand": "33 / 1 / 6 on 40 retained; 34 / 0 / 5 on 39 fresh",
-  "headline": "Best on the retained 40: 33 correct, 1 partial, 6 wrong with current code. Earlier fact rows: 30 / 1 / 7 on 38 comparable questions.",
+  "run": "main150-inst4b",
+  "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
+  "hand": "139 / 7 / 4 on 150",
+  "headline": "Best Mac 150-question result: Instruct 139 / 7 / 4; newer code than the Thinking runs. Earlier retained 40: 33 / 1 / 6.",
   "comparison": [
    {
     "config": "4B + fact rows, top-12",
@@ -418,6 +423,478 @@
   }
  ],
  "experiments": [
+  {
+   "id": "tank-wording-lang-guard",
+   "title": "Tank wording and language guard",
+   "date": "2026-11-27",
+   "status": "done",
+   "purpose": "Clarify sized-tank wording and correct English prose for Chinese questions.",
+   "method": "Reworded the sized-tanks computed line to N different tanks, each sized once; not design vs actual. A Chinese question answered in English prose gets one translation call, kept only if Chinese and digits match.",
+   "dataset": "150 stored correct terse 4B answers; 150 0.8B answers.",
+   "models": [
+    "qwen3-4b-mlx",
+    "qwen35-08b-mlx-bf16"
+   ],
+   "configuration": [
+    "DOCSEARCH_LANG_GUARD"
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Not recorded.",
+   "results": {
+    "columns": [
+     "trigger",
+     "count"
+    ],
+    "rows": [
+     [
+      "Initial 4B",
+      "67 / 150"
+     ],
+     [
+      "Fixed 4B",
+      "5 / 150"
+     ],
+     [
+      "Fixed 0.8B",
+      "5 / 150"
+     ]
+    ]
+   },
+   "judgement": "The initial trigger counted chunk ids and units as English; after fixes it fired on real English sentences.",
+   "caveats": [
+    "Stored-answer replay."
+   ],
+   "artifacts": [
+    "e70f903",
+    "68836a1",
+    "4c1890c"
+   ]
+  },
+  {
+   "id": "overnight-oom-rerun",
+   "title": "Overnight OOM and rerun",
+   "date": "2026-11-27 to 2026-11-30",
+   "status": "done",
+   "purpose": "Recover the failed overnight benchmark chain.",
+   "method": "The bench LLM server on :8097 crashed at 20:04 with Metal Insufficient Memory. First rerun on 2026-11-30 at 10:01 crashed within 2 min. The web LLM server on :8081, idle since 11-27 16:33, held 7.9 GB including a 3.8 GB prompt cache; the MLX cache limit does not cover it. Restarting :8081 with the same arguments reduced wired memory from 9.4 to 4.1 GB.",
+   "dataset": "Four 150-question runs.",
+   "models": [
+    "qwen3-4b-mlx",
+    "qwen3-4b-instruct-mlx",
+    "qwen35-08b-mlx-bf16"
+   ],
+   "configuration": [
+    "Rerun: prompt cache 1 GB, decode concurrency 3, abort if any of the first 10 answers is ERROR."
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "First rerun failed within 2 min.",
+   "results": {
+    "columns": [
+     "run",
+     "ERROR count"
+    ],
+    "rows": [
+     [
+      "n7000",
+      "150"
+     ],
+     [
+      "t3000",
+      "150"
+     ],
+     [
+      "inst4b",
+      "148"
+     ],
+     [
+      "0.8B",
+      "unaffected"
+     ],
+     [
+      "completed rerun",
+      "0"
+     ]
+    ]
+   },
+   "judgement": "The idle web server prompt cache caused memory pressure; the rerun completed with 0 errors.",
+   "caveats": [
+    "MLX cache limit did not cover the prompt cache."
+   ],
+   "artifacts": []
+  },
+  {
+   "id": "mac150-reader-budget",
+   "title": "Mac 150 reader budget comparison",
+   "date": "2026-11-30",
+   "status": "done",
+   "purpose": "Compare reader accuracy and wall time.",
+   "method": "Hand-graded four Mac runs with three workers.",
+   "dataset": "bench155, 150 questions.",
+   "models": [
+    "qwen3-4b-mlx",
+    "qwen3-4b-instruct-mlx"
+   ],
+   "configuration": [
+    "3 workers."
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "See table.",
+   "results": {
+    "columns": [
+     "run",
+     "code",
+     "correct / 150",
+     "wall s",
+     "s / question"
+    ],
+    "rows": [
+     [
+      "main150",
+      "c0190f1/acba3d3",
+      "131",
+      "16937",
+      "113"
+     ],
+     [
+      "main150-n7000",
+      "acba3d3",
+      "136",
+      "10775",
+      "72"
+     ],
+     [
+      "main150-t3000",
+      "acba3d3",
+      "134",
+      "10895",
+      "73"
+     ],
+     [
+      "main150-inst4b",
+      "f57bdb5",
+      "139",
+      "2372",
+      "16"
+     ]
+    ]
+   },
+   "judgement": "Instruct was best at 139 and about 4.5x faster than Thinking with cap 7000; some gain may be from newer code.",
+   "caveats": [
+    "Code differed between Instruct and Thinking runs."
+   ],
+   "artifacts": []
+  },
+  {
+   "id": "mac-8010-instruct",
+   "title": "Mac web service switched to Instruct",
+   "date": "2026-11-30",
+   "status": "done",
+   "purpose": "Deploy Instruct on :8010 and check the web service.",
+   "method": "Switched to Qwen3-4B-Instruct-2507 4-bit, think off, code f57bdb5.",
+   "dataset": "Three web checks and upload.",
+   "models": [
+    "qwen3-4b-instruct-mlx"
+   ],
+   "configuration": [
+    "DOCSEARCH_LLM_THINK=off",
+    "f57bdb5"
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "First upload 858 s; repeat 16 s.",
+   "results": {
+    "columns": [
+     "check",
+     "result",
+     "seconds"
+    ],
+    "rows": [
+     [
+      "消防泵浦幾HP?",
+      "NOT FOUND, correct",
+      "10"
+     ],
+     [
+      "初沉池幾槽?體積各多少?",
+      "Correct but long: 6 tanks, 3 calculated and 3 plan-measured volumes",
+      "60"
+     ],
+     [
+      "First upload",
+      "Index rebuilt",
+      "858"
+     ],
+     [
+      "Repeat upload",
+      "Cached",
+      "16"
+     ]
+    ]
+   },
+   "judgement": "Instruct became the web default.",
+   "caveats": [
+    "One web check per question."
+   ],
+   "artifacts": [
+    "f57bdb5"
+   ]
+  },
+  {
+   "id": "fresh-upload-breakdown",
+   "title": "Fresh upload breakdown",
+   "date": "2026-12-01",
+   "status": "done",
+   "purpose": "Measure uncached upload time.",
+   "method": "Timed OCR, re-read, seam and chunking, and embedding.",
+   "dataset": "Two drawing sheets; 1265 chunks.",
+   "models": [
+    "hybrid-u20"
+   ],
+   "configuration": [
+    "Sheet 00: 27 of 70 tiles and 226 of 774 lines below 0.75 re-read; sheet 01: 4 tiles re-read."
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "870 s (user timed 14 min 30 s).",
+   "results": {
+    "columns": [
+     "stage",
+     "seconds"
+    ],
+    "rows": [
+     [
+      "PP-OCR sheet 00",
+      "63"
+     ],
+     [
+      "PP-OCR sheet 01",
+      "52"
+     ],
+     [
+      "HunyuanOCR sheet 00 re-read",
+      "640"
+     ],
+     [
+      "HunyuanOCR sheet 01 re-read",
+      "48"
+     ],
+     [
+      "Seam and chunking",
+      "6"
+     ],
+     [
+      "Embedding 1265 chunks",
+      "33"
+     ],
+     [
+      "Rest",
+      "~28"
+     ]
+    ]
+   },
+   "judgement": "Re-read took 79% of upload time.",
+   "caveats": [
+    "Times are rounded."
+   ],
+   "artifacts": []
+  },
+  {
+   "id": "answer-loop-cap",
+   "title": "Answer loop cap",
+   "date": "2026-12-01",
+   "status": "done",
+   "purpose": "Stop runaway repeated web output.",
+   "method": "With think off, max_tokens had been 7000+1500; it now sends only the 1500 answer budget. A repeated span of 8–300 characters occurring at least four times through the end is cut after its first copy with （回答重複，已截斷） and truncated.",
+   "dataset": "900 stored answers; web 連通管 check.",
+   "models": [
+    "qwen35-08b-mlx-bf16"
+   ],
+   "configuration": [
+    "Think off: answer budget 1500."
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Original loop ~5.5 min; repeat 1:16.",
+   "results": {
+    "columns": [
+     "measure",
+     "result"
+    ],
+    "rows": [
+     [
+      "Replay cut",
+      "1 / 900 (10.9 KB 0.8B runaway)"
+     ],
+     [
+      "Repeat followed by conclusion",
+      "Kept"
+     ],
+     [
+      "Original loop",
+      "More than 9000 characters"
+     ]
+    ]
+   },
+   "judgement": "The same question then completed in 1:16.",
+   "caveats": [
+    "Replay covers stored answers only."
+   ],
+   "artifacts": [
+    "107748f",
+    "f151263",
+    "c919342"
+   ]
+  },
+  {
+   "id": "parallel-ocr-workers",
+   "title": "Parallel OCR workers",
+   "date": "2026-12-01",
+   "status": "done",
+   "purpose": "Reduce fresh upload OCR time.",
+   "method": "Both sheets ran PP-OCR in threads; both sheets’ re-read tiles shared one queue served by two HunyuanOCR processes, one tile per decode.",
+   "dataset": "Two drawing sheets.",
+   "models": [
+    "hybrid-u20"
+   ],
+   "configuration": [
+    "DOCSEARCH_VLM_WORKERS=2, enabled on :8010."
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Web upload 769 s versus 870 s (user timed 12:49).",
+   "results": {
+    "columns": [
+     "measure",
+     "parallel",
+     "serial"
+    ],
+    "rows": [
+     [
+      "Fresh OCR",
+      "724 s",
+      "~805 s"
+     ],
+     [
+      "Web upload",
+      "769 s",
+      "870 s"
+     ],
+     [
+      "Sheet 00 re-read",
+      "590 s",
+      "640 s"
+     ],
+     [
+      "OCR lines identical, sheet 00",
+      "1095 / 1095",
+      "same text and boxes"
+     ],
+     [
+      "OCR lines identical, sheet 01",
+      "409 / 409",
+      "same text and boxes"
+     ]
+    ]
+   },
+   "judgement": "Parallel workers improved web upload about 12% with identical text and boxes; the second process gave little speedup on one GPU.",
+   "caveats": [
+    "One Mac GPU."
+   ],
+   "artifacts": [
+    "db143f1",
+    "ddd2d50",
+    "merge 9c8897e"
+   ]
+  },
+  {
+   "id": "direct-sized-answer",
+   "title": "Direct sized-tank answer",
+   "date": "2026-12-01",
+   "status": "done",
+   "purpose": "Answer eligible family size and volume counts from fact rows.",
+   "method": "When calc-sheet tanks plus plan-measured tanks equal plan labels, answer directly without the LLM. Fall back when the question names 計算書, 設計, 平面 or 實測, asks only the count or a single index, or counts disagree.",
+   "dataset": "150 benchmark questions and web check.",
+   "models": [
+    "qwen3-4b-instruct-mlx"
+   ],
+   "configuration": [
+    "DOCSEARCH_DIRECT_ANSWER"
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Web: 1:10 to 0:03.",
+   "results": {
+    "columns": [
+     "measure",
+     "result"
+    ],
+    "rows": [
+     [
+      "Benchmark direct path",
+      "0 / 150"
+     ],
+     [
+      "Web before",
+      "2 of 6 volumes on wrong tank"
+     ],
+     [
+      "Web after",
+      "All six right"
+     ]
+    ]
+   },
+   "judgement": "The source exclusion avoided a wrong direct response to one calc-sheet benchmark question.",
+   "caveats": [
+    "No benchmark question used the direct path."
+   ],
+   "artifacts": [
+    "d003f0e"
+   ]
+  },
+  {
+   "id": "web-check-d003f0e",
+   "title": "Web check at d003f0e",
+   "date": "2026-12-01",
+   "status": "done",
+   "purpose": "Check the three web questions.",
+   "method": "Checked :8010 on d003f0e with two VLM workers.",
+   "dataset": "Three web questions.",
+   "models": [
+    "qwen3-4b-instruct-mlx"
+   ],
+   "configuration": [
+    "d003f0e",
+    "DOCSEARCH_VLM_WORKERS=2"
+   ],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "1 s, 3 s, 11 s.",
+   "results": {
+    "columns": [
+     "check",
+     "result",
+     "seconds"
+    ],
+    "rows": [
+     [
+      "消防泵浦幾HP?",
+      "NOT FOUND, correct",
+      "1"
+     ],
+     [
+      "初沉池幾槽?體積各多少?",
+      "Correct",
+      "3"
+     ],
+     [
+      "初沉至調整池連通管數量?及尺寸?",
+      "Wrong: NOT FOUND, called pipes 通氣管",
+      "11"
+     ]
+    ]
+   },
+   "judgement": "The index spells the same small pipe labels 通送管, 通過管, 通氧管 and 通氣管; CAD/vector PDF or at least a 600 dpi rescan is needed.",
+   "caveats": [
+    "One web check per question."
+   ],
+   "artifacts": [
+    "d003f0e"
+   ]
+  },
   {
    "id": "final-v4-phase-digit",
    "title": "Final-v4 index and pump phase digit fix (done)",
@@ -3335,6 +3812,16 @@
  ],
  "models": [
   {
+   "id": "qwen3-4b-instruct-mlx",
+   "kind": "llm",
+   "name": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+   "role": "answering LLM",
+   "size": "4B 4-bit, MLX",
+   "where": "M2",
+   "status": "tested",
+   "verdict": "139 / 7 / 4 on 150; web default since 2026-11-30"
+  },
+  {
    "id": "qwen35-2b",
    "kind": "llm",
    "name": "Qwen/Qwen3.5-2B",
@@ -3422,7 +3909,7 @@
    "size": "4B 4-bit, MLX",
    "where": "M2",
    "status": "tested",
-   "verdict": "31 / 0 / 9 on the retained 40."
+   "verdict": "31 / 0 / 9 on the retained 40; 136 / 2 / 12 on 150 with think cap 7000."
   },
   {
    "id": "qwen3-8b-awq",
@@ -4104,6 +4591,7350 @@
   }
  ],
  "runs": [
+  {
+   "run": "main150",
+   "label": "Qwen3-4B-Thinking 4-bit, uncapped (Mac 150)",
+   "experiment": "mac-150-accuracy-run",
+   "model": "qwen3-4b-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code c0190f1/acba3d3 era baseline, think uncapped, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 131,
+     "partial": 7,
+     "wrong": 12,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 16937 s (113 s/question); baseline described in mac-150-accuracy-run.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 60.275
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 244.557
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 352.986
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 337.753
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 202.505
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 224.465
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 233.299
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 291.693
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 269.203
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 281.887
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 281.117
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 343.338
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 416.338
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 383.177
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 302.354
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 279.493
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 259.403
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 287.235
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 265.317
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 279.86
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 240.215
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 267.529
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 299.752
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 318.838
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 248.951
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 259.113
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 280.876
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 454.205
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 523.133
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 611.255
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 522.693
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 537.163
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 447.828
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 427.014
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 349.115
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 432.014
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 460.666
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 433.055
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 411.432
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 447.293
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 558.326
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 521.343
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 669.819
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 557.773
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 468.697
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 205.292
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 241.516
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 332.63
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 457.534
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 487.227
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 429.816
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 355.302
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 352.93
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 385.88
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 337.889
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 419.089
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 489.729
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 573.388
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 397.256
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 250.928
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 209.612
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 312.743
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 358.134
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 338.022
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 250.604
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 329.002
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 362.858
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 407.356
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 360.633
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 276.362
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 352.782
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 343.274
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 409.532
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 303.5
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 256.301
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 253.311
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 314.845
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 416.38
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 575.668
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 480.843
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 434.411
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 249.39
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 302.161
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 253.632
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 251.345
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 265.502
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 291.917
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 318.789
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 297.261
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 359.737
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 301.324
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 341.744
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 288.815
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 409.853
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 427.259
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 436.831
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 411.277
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 324.318
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 258.594
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 190.895
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 224.347
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 241.927
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 226.137
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 199.232
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 222.432
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 235.798
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 297.171
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 373.015
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 460.96
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 396.614
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 383.54
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 307.24
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 330.682
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 252.867
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 323.11
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 293.239
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 293.583
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 325.902
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 380.84
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 543.238
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 475.338
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 551.782
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 467.39
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 410.663
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 285.973
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 196.468
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 197.316
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 161.872
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 185.704
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 179.345
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 271.863
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 337.222
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 407.495
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 360.57
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 306.479
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 276.756
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 393.616
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 344.993
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 306.37
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 144.491
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 164.016
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 220.67
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 365.808
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 433.449
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 393.214
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 300.888
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 241.938
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 214.623
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 157.09
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 158.652
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-08b",
+   "label": "Qwen3.5-0.8B bf16, think off (Mac 150)",
+   "experiment": "mac-150-qwen35-08b-run",
+   "model": "qwen35-08b-mlx-bf16",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "think off, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 115,
+     "partial": 15,
+     "wrong": 20,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 1019 s; as in mac-150-qwen35-08b-run.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 20.614
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 28.859
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 32.758
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.976
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.436
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.493
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.894
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.222
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 13.907
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.44
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 12.501
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.415
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.095
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.799
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.213
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.719
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.099
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.262
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 17.846
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.676
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.341
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.947
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.457
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.134
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 17.968
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.342
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 18.838
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.588
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 178.71
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 177.842
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 179.923
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.846
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 22.232
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.906
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 23.877
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.221
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.0
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 15.496
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.903
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 22.116
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 22.968
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 22.679
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 21.651
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 22.885
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.86
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 22.484
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 18.428
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 21.774
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.608
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.533
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.214
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 16.513
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 15.415
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.424
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 21.973
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.251
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.188
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 20.907
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.561
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.254
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.681
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 14.359
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 15.613
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.447
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 18.432
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.655
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.97
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.963
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.258
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 12.606
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 11.601
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.885
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.756
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 12.585
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.095
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 16.13
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.179
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 27.188
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 26.504
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.326
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.753
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 17.591
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.508
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.506
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.804
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.924
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 16.064
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.372
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.384
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 19.318
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.61
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 20.648
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.388
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.787
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.716
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 17.983
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 18.987
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.093
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.641
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.222
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 12.191
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.367
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 17.93
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 18.116
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 16.624
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 17.85
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 18.766
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 20.122
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.299
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.635
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.876
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.877
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.936
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.989
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.231
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.653
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.817
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.272
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.249
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.485
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.304
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.598
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.243
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.438
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.904
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 13.87
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.042
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.1
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.413
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.079
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 12.191
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.446
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.509
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 18.145
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 18.353
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.325
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.283
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.694
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 12.987
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 17.303
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 22.363
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 21.452
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 21.188
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 17.145
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 20.264
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 17.326
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.83
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.162
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.928
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.536
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-n7000",
+   "label": "Qwen3-4B-Thinking 4-bit, think cap 7000",
+   "experiment": "mac150-reader-budget",
+   "model": "qwen3-4b-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code acba3d3, DOCSEARCH_THINK_TOKENS=7000, seed 0, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 136,
+     "partial": 2,
+     "wrong": 12,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 10775 s (72 s/question); same code as baseline; +9 / -4 vs 131.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 214.337
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 147.661
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 175.193
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 97.051
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 93.133
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 120.335
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 137.62
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 189.214
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 136.809
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 156.489
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 105.358
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 229.502
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 205.005
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 234.838
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 139.475
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 196.704
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 199.84
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 191.856
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 139.049
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 195.845
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 161.248
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 187.773
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 285.558
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 147.68
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 232.376
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 188.87
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 287.417
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 283.355
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 353.037
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 264.091
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 333.607
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 408.65
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 238.91
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 231.983
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 425.47
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 347.759
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 192.877
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 173.197
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 329.057
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 297.325
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 150.378
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 303.555
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 447.572
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 194.946
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 270.304
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 72.754
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 134.618
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 381.659
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 408.483
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 180.163
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 435.473
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 372.523
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 571.096
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 286.024
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 216.423
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 138.917
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 194.451
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 240.922
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 127.429
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 108.31
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 254.419
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 295.402
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 144.088
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 293.676
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 297.683
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 191.089
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 204.689
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 252.72
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 194.332
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 181.85
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 231.753
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 229.776
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 65.024
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 262.167
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 108.933
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 154.679
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 260.436
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 230.222
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 120.048
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 375.028
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 182.76
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 164.736
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 97.797
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 128.509
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 146.765
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 200.294
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 277.71
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 159.949
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 87.493
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 269.512
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 219.428
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 147.657
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 163.42
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 303.69
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 278.43
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 263.783
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 289.394
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 183.412
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 70.215
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 172.78
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 202.158
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 223.205
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 252.669
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 158.479
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 93.792
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 105.813
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 204.961
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 343.971
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 199.459
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 106.902
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 348.76
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 210.221
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 207.437
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 185.246
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 194.656
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 216.011
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 178.575
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 313.694
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 222.97
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 258.873
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 274.067
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 385.359
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 176.976
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 207.135
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 164.118
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 248.488
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 85.463
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 158.319
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 283.326
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 101.578
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 175.148
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 234.508
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 203.436
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 363.538
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 204.431
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 143.689
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 178.715
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 140.501
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 55.029
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 126.656
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 123.59
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 133.195
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 351.155
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 231.768
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 240.523
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 155.829
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 334.719
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 120.77
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 142.834
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 165.575
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-t3000",
+   "label": "Qwen3-4B-Thinking 4-bit, think cap 3000",
+   "experiment": "mac150-reader-budget",
+   "model": "qwen3-4b-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code acba3d3, DOCSEARCH_THINK_TOKENS=3000, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 134,
+     "partial": 4,
+     "wrong": 12,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 10895 s (73 s/question); no faster than 7000; more NOT FOUND where the reference has a value.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 210.928
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 243.634
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 198.823
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 205.548
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 165.218
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 76.906
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 136.821
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 195.842
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 203.438
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 175.035
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 340.277
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 90.23
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 125.244
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 156.534
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 130.711
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 215.601
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 301.516
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 134.927
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 220.03
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 147.575
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 155.166
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 192.194
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 157.869
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 147.944
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 254.459
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 158.132
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 311.115
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 317.766
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 325.457
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 280.688
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 245.551
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 388.948
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 227.627
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 326.541
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 362.51
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 282.214
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 276.6
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 294.531
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 316.268
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 304.681
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 327.667
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 275.38
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 349.67
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 245.215
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 160.98
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 176.527
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 166.592
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 220.114
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 310.599
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 156.004
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 240.178
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 327.657
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 333.597
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 189.905
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 236.641
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 370.487
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 187.829
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 385.115
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 62.63
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 121.861
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 146.939
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 219.635
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 233.049
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 258.652
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 201.761
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 378.488
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 329.48
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 305.089
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 130.885
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 130.101
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 292.795
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 223.575
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 144.313
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 202.264
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 137.656
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 183.441
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 190.319
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 280.066
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 334.549
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 101.561
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 265.415
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 187.749
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 99.216
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 97.469
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 215.697
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 244.471
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 82.064
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 110.414
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 197.339
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 215.035
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 159.479
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 320.951
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 115.851
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 270.507
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 329.441
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 333.45
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 290.559
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 209.354
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 135.173
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 87.456
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 238.701
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 127.009
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 132.946
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 166.622
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 115.829
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 148.834
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 156.607
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 374.381
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 231.898
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 153.437
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 196.231
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 258.718
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 119.787
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 226.535
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 313.472
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 231.665
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 269.622
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 359.146
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 324.111
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 275.93
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 310.251
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 312.122
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 233.644
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 107.046
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 133.55
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 238.982
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 120.248
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 293.883
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 203.07
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 186.886
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 190.605
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 304.442
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 171.267
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 263.654
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 229.277
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 191.536
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 114.647
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 181.074
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 144.826
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 71.632
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 186.182
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 238.345
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 190.777
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 203.5
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 227.405
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 225.477
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 123.871
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 226.263
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 95.154
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 130.504
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
+   "experiment": "mac150-reader-budget",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code f57bdb5, DOCSEARCH_LLM_THINK=off, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 139,
+     "partial": 7,
+     "wrong": 4,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 2372 s (16 s/question); newer code than Thinking runs (legend pairing, absent guard, tank wording, lang guard), so part of the gain is code.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 53.579
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 56.688
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 77.897
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 39.08
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 38.561
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.332
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 42.175
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 39.817
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 40.075
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 69.917
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 44.119
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 28.655
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 25.699
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.174
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 47.215
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 50.776
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 39.778
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 41.956
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 51.287
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.474
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 31.518
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 21.979
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 43.525
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 44.447
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 110.687
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 54.816
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 71.747
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 49.31
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 65.109
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 31.602
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 51.357
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 63.75
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 66.448
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 31.811
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 55.213
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.134
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 136.534
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 32.517
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 25.188
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 24.921
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.976
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.026
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 104.898
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 40.457
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.754
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 63.729
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 63.791
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 51.748
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 44.397
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 91.908
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.715
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.067
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 32.198
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 55.973
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 68.797
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 48.41
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.684
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 76.011
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 30.149
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 13.971
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 37.186
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 57.069
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 48.734
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 39.912
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 120.705
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 62.821
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 74.319
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 42.001
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.884
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 67.026
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 175.376
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 33.699
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.497
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 56.011
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 54.947
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 47.672
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 77.8
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 61.425
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 74.618
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 15.757
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 28.768
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 69.452
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 28.146
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 25.347
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 45.395
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 32.73
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.26
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 62.204
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.952
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 91.655
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 28.371
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.078
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 49.911
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 43.751
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 62.45
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 55.095
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 50.168
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.772
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.03
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 36.731
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 104.664
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 46.055
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 30.355
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 20.908
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 24.426
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 36.245
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 57.723
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 90.868
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 75.142
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 61.192
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 43.72
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 30.183
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 41.805
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 27.709
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 52.228
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.598
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 53.834
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 30.212
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 31.349
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 41.432
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 43.16
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 71.638
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 50.252
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 27.551
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 20.395
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 40.112
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 34.792
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 34.544
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 34.899
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 37.279
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 34.101
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 37.026
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 153.95
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 107.643
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 22.884
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 30.868
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 21.0
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.395
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 55.578
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "partial",
+     "seconds": 14.279
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 0.143
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 0.142
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 69.692
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 32.127
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 39.598
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 37.812
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 23.961
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 49.617
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 35.144
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 34.67
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-08b-v2",
+   "label": "Qwen3.5-0.8B bf16, think off, code f57bdb5",
+   "experiment": "mac150-reader-budget",
+   "model": "qwen35-08b-mlx-bf16",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code f57bdb5, think off, 3 workers",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 117,
+     "partial": 14,
+     "wrong": 19,
+     "source": "hand grading (blind graders + hand review)"
+    }
+   ],
+   "notes": "Wall 1001 s; +15 / -13 vs 115; losses mostly picking a wrong figure among conflicting tank sizes.",
+   "grid": true,
+   "per_question": [
+    {
+     "id": "Q001",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 21.735
+    },
+    {
+     "id": "Q002",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 41.238
+    },
+    {
+     "id": "Q003",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 26.03
+    },
+    {
+     "id": "Q004",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.07
+    },
+    {
+     "id": "Q005",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.732
+    },
+    {
+     "id": "Q006",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.991
+    },
+    {
+     "id": "Q008",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.375
+    },
+    {
+     "id": "Q009",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.711
+    },
+    {
+     "id": "Q010",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 19.888
+    },
+    {
+     "id": "Q011",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 35.452
+    },
+    {
+     "id": "Q012",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.906
+    },
+    {
+     "id": "Q013",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.228
+    },
+    {
+     "id": "Q014",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 10.747
+    },
+    {
+     "id": "Q015",
+     "category": "設計基礎",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 14.657
+    },
+    {
+     "id": "Q016",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.042
+    },
+    {
+     "id": "Q017",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.844
+    },
+    {
+     "id": "Q018",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 435.538
+    },
+    {
+     "id": "Q019",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 17.469
+    },
+    {
+     "id": "Q020",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.216
+    },
+    {
+     "id": "Q021",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.757
+    },
+    {
+     "id": "Q022",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.214
+    },
+    {
+     "id": "Q023",
+     "category": "水質指標",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.458
+    },
+    {
+     "id": "Q024",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 4.753
+    },
+    {
+     "id": "Q025",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.352
+    },
+    {
+     "id": "Q026",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 31.766
+    },
+    {
+     "id": "Q027",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 9.234
+    },
+    {
+     "id": "Q028",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.003
+    },
+    {
+     "id": "Q029",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.584
+    },
+    {
+     "id": "Q030",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 25.039
+    },
+    {
+     "id": "Q031",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 7.955
+    },
+    {
+     "id": "Q032",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.343
+    },
+    {
+     "id": "Q033",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 11.436
+    },
+    {
+     "id": "Q034",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 13.224
+    },
+    {
+     "id": "Q035",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.95
+    },
+    {
+     "id": "Q036",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 11.918
+    },
+    {
+     "id": "Q037",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.722
+    },
+    {
+     "id": "Q038",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 13.477
+    },
+    {
+     "id": "Q039",
+     "category": "初沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.086
+    },
+    {
+     "id": "Q040",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 14.077
+    },
+    {
+     "id": "Q041",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 12.588
+    },
+    {
+     "id": "Q042",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.658
+    },
+    {
+     "id": "Q043",
+     "category": "初沉池",
+     "difficulty": "計算",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.789
+    },
+    {
+     "id": "Q044",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 11.814
+    },
+    {
+     "id": "Q045",
+     "category": "初沉池",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 13.956
+    },
+    {
+     "id": "Q046",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.314
+    },
+    {
+     "id": "Q047",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.447
+    },
+    {
+     "id": "Q049",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 12.281
+    },
+    {
+     "id": "Q050",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.145
+    },
+    {
+     "id": "Q051",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.801
+    },
+    {
+     "id": "Q052",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 14.687
+    },
+    {
+     "id": "Q053",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 4.793
+    },
+    {
+     "id": "Q054",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.968
+    },
+    {
+     "id": "Q055",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.252
+    },
+    {
+     "id": "Q056",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 10.134
+    },
+    {
+     "id": "Q057",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 13.464
+    },
+    {
+     "id": "Q058",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.972
+    },
+    {
+     "id": "Q059",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.922
+    },
+    {
+     "id": "Q060",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 15.462
+    },
+    {
+     "id": "Q061",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 7.312
+    },
+    {
+     "id": "Q062",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 9.72
+    },
+    {
+     "id": "Q063",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.229
+    },
+    {
+     "id": "Q064",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 8.866
+    },
+    {
+     "id": "Q065",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 18.174
+    },
+    {
+     "id": "Q066",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.085
+    },
+    {
+     "id": "Q068",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 366.891
+    },
+    {
+     "id": "Q069",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 10.59
+    },
+    {
+     "id": "Q071",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.47
+    },
+    {
+     "id": "Q072",
+     "category": "接觸曝氣池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.026
+    },
+    {
+     "id": "Q073",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 5.776
+    },
+    {
+     "id": "Q074",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.266
+    },
+    {
+     "id": "Q075",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 8.064
+    },
+    {
+     "id": "Q076",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 10.204
+    },
+    {
+     "id": "Q077",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.764
+    },
+    {
+     "id": "Q078",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 9.445
+    },
+    {
+     "id": "Q079",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 11.06
+    },
+    {
+     "id": "Q080",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.35
+    },
+    {
+     "id": "Q081",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.044
+    },
+    {
+     "id": "Q082",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.228
+    },
+    {
+     "id": "Q083",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 9.424
+    },
+    {
+     "id": "Q084",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 8.179
+    },
+    {
+     "id": "Q085",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.97
+    },
+    {
+     "id": "Q086",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 13.907
+    },
+    {
+     "id": "Q087",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 50.531
+    },
+    {
+     "id": "Q088",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 8.925
+    },
+    {
+     "id": "Q089",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 7.534
+    },
+    {
+     "id": "Q090",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.273
+    },
+    {
+     "id": "Q091",
+     "category": "消毒池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 9.222
+    },
+    {
+     "id": "Q092",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.791
+    },
+    {
+     "id": "Q093",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.987
+    },
+    {
+     "id": "Q094",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 19.563
+    },
+    {
+     "id": "Q095",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.279
+    },
+    {
+     "id": "Q096",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.601
+    },
+    {
+     "id": "Q097",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 28.871
+    },
+    {
+     "id": "Q098",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 405.442
+    },
+    {
+     "id": "Q099",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.387
+    },
+    {
+     "id": "Q100",
+     "category": "放流池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.091
+    },
+    {
+     "id": "Q101",
+     "category": "放流池",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 9.886
+    },
+    {
+     "id": "Q102",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 4.627
+    },
+    {
+     "id": "Q103",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 4.617
+    },
+    {
+     "id": "Q104",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.222
+    },
+    {
+     "id": "Q105",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 24.345
+    },
+    {
+     "id": "Q106",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.325
+    },
+    {
+     "id": "Q107",
+     "category": "污泥貯留池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.281
+    },
+    {
+     "id": "Q108",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.539
+    },
+    {
+     "id": "Q109",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 7.647
+    },
+    {
+     "id": "Q110",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 7.845
+    },
+    {
+     "id": "Q111",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 13.46
+    },
+    {
+     "id": "Q112",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 13.461
+    },
+    {
+     "id": "Q113",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 14.834
+    },
+    {
+     "id": "Q114",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 30.021
+    },
+    {
+     "id": "Q115",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 9.429
+    },
+    {
+     "id": "Q116",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 16.221
+    },
+    {
+     "id": "Q117",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 6.145
+    },
+    {
+     "id": "Q118",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.16
+    },
+    {
+     "id": "Q119",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 5.737
+    },
+    {
+     "id": "Q120",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.281
+    },
+    {
+     "id": "Q121",
+     "category": "設備圖例",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "wrong",
+     "seconds": 13.447
+    },
+    {
+     "id": "Q122",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 27.519
+    },
+    {
+     "id": "Q123",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.406
+    },
+    {
+     "id": "Q124",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.033
+    },
+    {
+     "id": "Q125",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 18.682
+    },
+    {
+     "id": "Q126",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 5.541
+    },
+    {
+     "id": "Q127",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 13.743
+    },
+    {
+     "id": "Q128",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.033
+    },
+    {
+     "id": "Q130",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 7.5
+    },
+    {
+     "id": "Q131",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 8.997
+    },
+    {
+     "id": "Q132",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.372
+    },
+    {
+     "id": "Q133",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.59
+    },
+    {
+     "id": "Q134",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 10.282
+    },
+    {
+     "id": "Q135",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.969
+    },
+    {
+     "id": "Q136",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 12.9
+    },
+    {
+     "id": "Q137",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.847
+    },
+    {
+     "id": "Q138",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 8.719
+    },
+    {
+     "id": "Q139",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 10.774
+    },
+    {
+     "id": "Q145",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "wrong",
+     "seconds": 16.877
+    },
+    {
+     "id": "Q146",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 9.061
+    },
+    {
+     "id": "Q147",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 10.889
+    },
+    {
+     "id": "Q148",
+     "category": "配管原則",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.559
+    },
+    {
+     "id": "Q149",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "review",
+     "hand": "correct",
+     "seconds": 10.441
+    },
+    {
+     "id": "Q150",
+     "category": "施工範圍",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "partial",
+     "seconds": 8.645
+    },
+    {
+     "id": "Q151",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 0.147
+    },
+    {
+     "id": "Q152",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 0.221
+    },
+    {
+     "id": "Q153",
+     "category": "未標示資訊",
+     "difficulty": "辨識",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 11.479
+    },
+    {
+     "id": "Q154",
+     "category": "未標示資訊",
+     "difficulty": "整合",
+     "grade": "review",
+     "hand": "wrong",
+     "seconds": 19.287
+    },
+    {
+     "id": "Q155",
+     "category": "圖面一致性",
+     "difficulty": "整合",
+     "grade": "fail",
+     "hand": "partial",
+     "seconds": 14.64
+    },
+    {
+     "id": "Q156",
+     "category": "調整池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.632
+    },
+    {
+     "id": "Q157",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 8.028
+    },
+    {
+     "id": "Q158",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "fail",
+     "hand": "correct",
+     "seconds": 16.397
+    },
+    {
+     "id": "Q159",
+     "category": "泵浦規格",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 6.06
+    },
+    {
+     "id": "Q162",
+     "category": "終沉池",
+     "difficulty": "基礎",
+     "grade": "pass",
+     "hand": "correct",
+     "seconds": 20.193
+    }
+   ],
+   "benchmark_version": "1.4"
+  },
   {
    "run": "models/heldout79-baseline-fp8",
    "label": "Held-out baseline seed 0",
@@ -11440,6 +19271,16 @@
  ],
  "milestones": [
   {
+   "date": "2026-11-30",
+   "commit": "f57bdb5",
+   "title": "Mac :8010 switched to Qwen3-4B-Instruct-2507 4-bit, think off"
+  },
+  {
+   "date": "2026-12-01",
+   "commit": "d003f0e",
+   "title": "Mac :8010 switched to d003f0e with DOCSEARCH_VLM_WORKERS=2"
+  },
+  {
    "date": "2026-11-12",
    "commit": "2852f2f",
    "title": "OCR bake-off harness and ground truth"
@@ -11596,6 +19437,9 @@
   }
  ],
  "findings": [
+  "Mac reader budget: Instruct scored 139 / 7 / 4 on 150 and was about 4.5x faster than Thinking cap 7000 (136 / 2 / 12), but the code differed.",
+  "Overnight benchmark OOM came from the idle :8081 LLM server holding 7.9 GB, including a 3.8 GB prompt cache not covered by the MLX cache limit.",
+  "Two OCR workers reduced web upload from 870 to 769 s (about 12%) with identical text and boxes.",
   "Five questions (Q040, Q041, Q043, Q136, Q157) were wrong across five retained-40 readers. Q042 was correct in the bf16 baseline; Q037 was correct in both Qwen3.5 runs. These failures implicated the fact layer; the later held-out paired test measured the merged fixes.",
   "4B Thinking FP8 vLLM scored 33 / 0 / 7 vs bf16 transformers 33 / 1 / 6: tied on correct count on 40 questions, graded by one reviewer. On M1, FP8 vLLM measured 64 tokens/s alone, 125 with two and 182 with three concurrent requests; three workers achieved about 3.3x faster per-question wall throughput than serial bf16.",
   "The Mac 4-bit readers scored 31 correct vs 33 for M1 FP8, two fewer on the same 40; different quantization and hardware make them only indicative proxies for the 3060 result.",
@@ -11696,6 +19540,9 @@
   "The 3060 machine's Hugging Face cache was deleted on 2026-11-23; 3060 runs need re-downloads."
  ],
  "open_items": [
+  "連通管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
+  "The :8081 LLM server is not a launchd service and does not restart after reboot.",
+  "The :8081 prompt cache grows unbounded while idle.",
   "Q111 remains a context gap; Q045 requires the reader to add its two retrieved components.",
   "Q037 has a source conflict; no code fix.",
   "Mac small-model timing grid is running; results pending.",
