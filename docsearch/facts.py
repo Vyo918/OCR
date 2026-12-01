@@ -16,6 +16,7 @@ EQUIPMENT = ('泵浦', '鼓風機', '散氣盤', '加藥機', '抽風機', '流�
 SOFT_QUALIFIERS = ('粗氣泡', '細氣泡', '立式', '魯氏')
 ATTRS = {
     'tank_dims': ('設計尺寸',), 'effective_volume': ('有效容積', '有效體積'),
+    'volume_loading': ('容積負荷',),
     'effective_depth': ('有效水深', '水深'), 'label_depth': ('水深', '深度'),
     'label_width': ('寬度',), 'retention_time': ('停留時間',),
     'flow': ('流量', '水量'), 'design_flow': ('設計水量', '處理水量'),

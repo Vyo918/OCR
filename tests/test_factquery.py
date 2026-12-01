@@ -27,6 +27,21 @@ class FactQueryTests(unittest.TestCase):
             result = factquery.context(f'{entity}容積是多少？', rows)
             self.assertEqual([r['value'] for r in result['rows']], [adopted])
 
+    def test_actual_volume_loading_precedes_design_limit(self):
+        rows = [row(1, '接觸曝氣池', 'volume_loading', 0.3, unit='kg/m3.d'),
+                row(2, '接觸曝氣池', 'effective_volume', 280.33, unit='m3'),
+                row(3, '接觸曝氣池', 'volume_loading', 0.24, unit='kg/m3.d'),
+                row(4, '接觸曝氣池', 'volume_loading', 0.4, unit='kg/m3.d')]
+        rows[0]['label'] = '設BOD容積負荷'
+        rows[2]['label'] = '實際容積負荷'
+        rows[3]['label'] = '設計容積負荷'
+        query = factquery.parse('接觸曝氣池的實際容積負荷為何？')
+        self.assertIn('volume_loading', query.attrs)
+        selected = factquery.select(rows, query)
+        self.assertEqual([(r['value'], r['unit']) for r in selected],
+                         [(0.24, 'kg/m3.d'), (280.33, 'm3'),
+                          (0.3, 'kg/m3.d'), (0.4, 'kg/m3.d')])
+
     def test_sludge_volume_and_actual_retention_time(self):
         rows = [row(1, '終沉池', 'effective_volume', 59.45, unit='m3'),
                 row(2, '終沉池', 'sludge_volume', 4.13, unit='m3/d'),

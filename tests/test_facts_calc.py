@@ -93,7 +93,7 @@ class CalcRows(unittest.TestCase):
         for entity, attr, label, value, unit in (
             ('接觸曝氣池', 'required_volume', '需要池體體積', 226.67, 'm3'),
             ('接觸曝氣池', 'effective_volume', '採用池體有效容積', 280.33, 'm3'),
-            ('接觸曝氣池', 'other', 'd.實際容積負荷', 0.24, 'kg/m3.d'),
+            ('接觸曝氣池', 'volume_loading', 'd.實際容積負荷', 0.24, 'kg/m3.d'),
             ('接觸曝氣池', 'other', '總需氧量', 136, 'kgO2/d'),
             ('終沉池', 'sludge_volume', '污泥體積', 4.13, 'm3/d'),
             ('污泥貯留池', 'required_volume', '需要容積', 41.3, 'm3'),

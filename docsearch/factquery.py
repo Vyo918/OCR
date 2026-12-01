@@ -196,7 +196,8 @@ def select(rows, query):
     order = {s: i for i, s in enumerate(('calc', 'legend', 'pump_table', 'plan_label', 'plan_dims', 'plan_volume', 'check'))}
     preferred = next((a for a in ('required_volume', 'sludge_volume') if a in query.attrs), None)
     selected.sort(key=lambda r: (bool(preferred) and r.get('attr') != preferred,
-                                 '設計' in r.get('label', '') if '实际' in query.text and r.get('attr') == 'retention_time' else False,
+                                 (('設計' in r.get('label', '') or r.get('label', '').startswith('設')),
+                                  '实际' not in _fold(r.get('label', ''))) if '实际' in query.text else (False, False),
                                  -sum(x in _fold(r.get('entity', '')) for x in query.soft),
                                  -_overlap(r.get('entity', ''), query.text), sized and r.get('attr') == 'label_depth',
                                  order.get(r.get('source'), 99)))
