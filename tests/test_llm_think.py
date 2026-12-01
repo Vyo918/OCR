@@ -29,8 +29,8 @@ class LlmThinkTests(unittest.TestCase):
     def test_first_request_and_empty_reasoning_answer(self):
         engine = Engine.__new__(Engine)
         engine.seed = 7
-        for mode, extra in (("default", {}), ("on", {"chat_template_kwargs": {"enable_thinking": True}}),
-                            ("off", {"chat_template_kwargs": {"enable_thinking": False}})):
+        for mode, budget, extra in (("default", 15, {}), ("on", 15, {"chat_template_kwargs": {"enable_thinking": True}}),
+                                    ("off", 5, {"chat_template_kwargs": {"enable_thinking": False}})):
             for content, finish in (("answer", "stop"), ("<think></think>answer", "stop"),
                                     ("answer", "length")):
                 if finish == "length" and mode != "off":
@@ -42,7 +42,7 @@ class LlmThinkTests(unittest.TestCase):
                     self.assertEqual(engine._chat_http("system", "user", 10, 5), ("answer", ""))
                     stream.assert_called_once_with(
                         [{"role": "system", "content": "system"}, {"role": "user", "content": "user"}],
-                        {"seed": 7, "max_tokens": 15, **extra})
+                        {"seed": 7, "max_tokens": budget, **extra})
 
 
 if __name__ == "__main__":
