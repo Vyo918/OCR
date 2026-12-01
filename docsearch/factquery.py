@@ -71,6 +71,10 @@ def parse(question):
         attrs.update(('effective_depth', 'label_depth'))
     if '容积' in q or '体积' in q:
         attrs.update(('effective_volume', 'plan_volume'))
+        if '所需' in q or '需要' in q:
+            attrs.add('required_volume')
+        if '污泥' in q:
+            attrs.add('sludge_volume')
     if '尺寸' in q or 'plannedsize' in q:
         attrs.add('tank_dims')
     if indexes and '平面图' in q and ('容积' in q or '体积' in q or '尺寸' in q or 'plannedsize' in q or '约多少' in q):
@@ -190,7 +194,12 @@ def select(rows, query):
         selected += [r for r in rows if r not in selected and r.get('source') == 'plan_label' and r.get('attr') == 'label_depth' and str(r.get('index') or '').startswith('1-') and query.family == '初沉池']
     selected = [r for r in selected if r.get('source') != 'check' or not r.get('extra', {}).get('consistent', True) or query.intent == 'check']
     order = {s: i for i, s in enumerate(('calc', 'legend', 'pump_table', 'plan_label', 'plan_dims', 'plan_volume', 'check'))}
-    selected.sort(key=lambda r: (-sum(x in _fold(r.get('entity', '')) for x in query.soft), -_overlap(r.get('entity', ''), query.text), sized and r.get('attr') == 'label_depth', order.get(r.get('source'), 99)))
+    preferred = next((a for a in ('required_volume', 'sludge_volume') if a in query.attrs), None)
+    selected.sort(key=lambda r: (bool(preferred) and r.get('attr') != preferred,
+                                 '設計' in r.get('label', '') if '实际' in query.text and r.get('attr') == 'retention_time' else False,
+                                 -sum(x in _fold(r.get('entity', '')) for x in query.soft),
+                                 -_overlap(r.get('entity', ''), query.text), sized and r.get('attr') == 'label_depth',
+                                 order.get(r.get('source'), 99)))
     return selected[:24]
 
 
