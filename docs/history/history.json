@@ -14,7 +14,7 @@
    {
     "scope": "Mac, code f57bdb5, all 150 questions, Instruct think off",
     "hand": "139 / 7 / 4",
-    "seconds": "16 s/question (3 workers)"
+    "seconds": "Mac timing: see the Mac 150-question runs"
    },
    {
     "scope": "Mac, current code c0190f1, 146 correct-context questions",
