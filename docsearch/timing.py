@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime
@@ -19,6 +20,7 @@ from . import config, device
 FILE = "timing.json"
 META = "_meta"
 INDEX = "_index"
+_lock = threading.Lock()   # pages run in threads under the parallel VLM path; load-modify-write must not interleave
 
 
 def load(path: Path) -> dict | None:
@@ -45,12 +47,13 @@ def record(work_dir: Path, doc: str, name: str, seconds: float) -> None:
     try:
         path = Path(work_dir) / FILE
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = load(path) or {}
-        data.setdefault(doc, {})[name] = round(seconds, 3)
-        data[META] = _meta()
-        tmp = path.with_name(f"{FILE}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.rename(tmp, path)
+        with _lock:
+            data = load(path) or {}
+            data.setdefault(doc, {})[name] = round(seconds, 3)
+            data[META] = _meta()
+            tmp = path.with_name(f"{FILE}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.rename(tmp, path)
     except Exception as e:
         print(f"[timing] not recorded ({doc} {name}): {e}", file=sys.stderr, flush=True)
 
