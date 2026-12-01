@@ -36,7 +36,13 @@ def _stream(messages: list[dict], extra: dict) -> tuple[str, str, str]:
     """One streamed /chat/completions call -> (reasoning, content, finish_reason). Reasoning arrives as `reasoning_content`
     (llama.cpp) or `reasoning` (mlx_lm); a server that inlines it leaves both empty and the caller splits content."""
     from .progress import report
-    body = {"model": config.LLM_ID, "messages": messages, "stream": True, "temperature": 0.6, "top_p": 0.95, "top_k": 20, **extra}
+    sampling = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
+    if config.LLM_THINK == "off":
+        sampling.update(temperature=0.7, top_p=0.8, min_p=0)
+        penalty = float(os.environ.get("DOCSEARCH_PRESENCE_PENALTY") or 1.0)
+        if penalty:
+            sampling["presence_penalty"] = penalty
+    body = {"model": config.LLM_ID, "messages": messages, "stream": True, **sampling, **extra}
     headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
     if config.LLM_API_KEY:
         headers["Authorization"] = f"Bearer {config.LLM_API_KEY}"
@@ -190,22 +196,22 @@ class Engine:
             model.to("cpu")
             empty_cache()
 
-    def chat(self, system: str, user: str, max_new_tokens: int | None = None, answer_tokens: int = 1500) -> tuple[str, str]:
+    def chat(self, system: str, user: str, max_new_tokens: int | None = None, answer_tokens: int = 1500, sampling: dict | None = None) -> tuple[str, str]:
         if max_new_tokens is None:
             max_new_tokens = config.THINK_TOKENS
         if config.LLM_BACKEND == "http":
-            return self._chat_http(system, user, max_new_tokens, answer_tokens)
+            return self._chat_http(system, user, max_new_tokens, answer_tokens, sampling) if sampling is not None else self._chat_http(system, user, max_new_tokens, answer_tokens)
         if config.LLM_BACKEND != "transformers":
             raise ValueError(f"DOCSEARCH_LLM_BACKEND must be 'transformers' or 'http' ('openai' is an alias), not {config.LLM_BACKEND!r}")
         return self._chat_transformers(system, user, max_new_tokens, answer_tokens)
 
-    def _chat_http(self, system: str, user: str, max_new_tokens: int, answer_tokens: int) -> tuple[str, str]:
+    def _chat_http(self, system: str, user: str, max_new_tokens: int, answer_tokens: int, sampling: dict | None = None) -> tuple[str, str]:
         """Same (answer, reasoning) contract as the transformers path, served by an OpenAI-compatible server."""
         from .progress import report
         report('reason', 0, None, 'tokens')
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         max_out = answer_tokens if config.LLM_THINK == "off" else max_new_tokens + answer_tokens
-        extra = {**_seed(self.seed), "max_tokens": max_out}
+        extra = {**_seed(self.seed), "max_tokens": max_out, **(sampling or {})}
         if config.LLM_THINK != "default":
             extra["chat_template_kwargs"] = {"enable_thinking": config.LLM_THINK == "on"}
         reasoning, content, finish = _stream(msgs, extra)
@@ -347,13 +353,13 @@ class Engine:
                   "the system replaces it by `expression = exact value`.\n"
                   "- Separate what the drawing states from what you infer. If the information is not in the chunks, say it was NOT FOUND - "
                   "never guess, never substitute a different item (e.g. do not answer a fire-pump question with another pump's rating).\n"
-                  "- When a fact row or chunk gives a value, quote it with its unit; do not re-derive it. If the drawing prints both a required value (需要/所需/以上/以下) and a selected value (採用/設計/選用), answer with the selected one and mention the required one only as context. For multi-item questions ('各', '分別', a count plus values), give the value for EVERY item found, from both the calculation sheet and the plan, each with its source.\n"
+                  "- When a fact row or chunk gives a value, quote it with its unit; do not re-derive it. If the drawing prints both a required value (需要/所需/以上/以下) and a selected value (採用/設計/選用), and the question asks for the required value (所需, 需要, 計算所需, 應有), answer with the required value and mention the selected one only as context; otherwise answer with the selected one and mention the required one only as context. For multi-item questions ('各', '分別', a count plus values), give the value for EVERY item found, from both the calculation sheet and the plan, each with its source.\n"
                   "Answer in the question's language, concisely, then list the chunk ids used.")
         if fx:
             system = system.replace("Answer in the question's language", '- "Fact rows" were parsed by code from the same OCR text, not read by a person: each row is one printed value with its chunk id, and "Computed" lines are exact counts, sums, comparisons and conflicts over those rows. When a row\'s entity and attribute match the question, answer from that row and quote its value and unit with its row id; a matching row is authoritative over your own reading of the chunks. Use a row only if its item is the one asked about (same name and number); a Computed `name match:` line ties the question\'s name to a shorter drawing name that OCR clipped, so rows of that drawing name ARE the asked item. When rows disagree, report each value with its source. If neither a row nor a chunk supports an answer, say NOT FOUND. A Computed `sized tanks: N different tanks = A sized on the calc sheet + B sized by plan measurement` line means the N tanks are all different, each sized once: the count is N (not A, not B), and the answer lists every one of the N tanks once, with its volume from the `per-tank volumes` line and its source. Never present the calc sheet and the plan as design vs actual.\nAnswer in the question\'s language')
         if config.LLM_THINK == "off":
             # Without a reasoning pass small models fill gaps with a nearby item's value; make them show the line first.
-            system = system.replace("Answer in the question's language", "- Start the answer with `依據:` and copy the exact chunk line or fact row that names the asked item itself together with the value. If no line names the asked item, the answer is NOT FOUND: a value printed for another pump, tank or table is never the answer, and a question asking whether the drawings list something is answered 'no' when no line names it.\nAnswer in the question's language")
+            system = system.replace("Answer in the question's language", "- Start the answer with `依據:` and copy the exact chunk line or fact row that names the asked item itself together with the value. If no line names the asked item, the answer is NOT FOUND: a value printed for another pump, tank or table is never the answer, and a question asking whether the drawings list something is answered 'no' when no line names it.\n- When item labels in rows look garbled, list each distinct item once (size and count), say the label is not clearly readable instead of repeating rows, and never repeat a line.\nAnswer in the question's language")
         if rr:
             system = system.replace("Answer in the question's language", "- `Re-read of drawing crops` lines: a vision model looked at the named OCR line on the drawing image again. Where its digits differ from the OCR text or from a fact row parsed from that line, prefer the re-read digits, quote them with the [Rn] id, and say the OCR read them differently.\nAnswer in the question's language")
         block = f"\n\n{rr}" if rr else ""
@@ -431,6 +437,14 @@ class Engine:
                 verdict, ans, reasoning, ev = self._verify(question, cand, best, ev, fx, system, user, ans, reasoning, rr, lock)
         answer_raw = ans
         ans, cut = cut_repetition(ans)
+        retried = cut and config.LLM_BACKEND == "http" and config.LLM_THINK == "off"
+        if retried:
+            ans, reasoning = self.chat(system, user, sampling={
+                "presence_penalty": float(os.environ.get("DOCSEARCH_RETRY_PRESENCE_PENALTY") or 1.5),
+                "repetition_penalty": 1.1,
+            })
+            answer_raw = ans
+            ans, cut = cut_repetition(ans)
         ans, lang = self._lang_guard(question, ans)
         ans = calc.fill(ans)
         if os.environ.get("DOCSEARCH_ANSWER_FORMAT", "1") == "1":
@@ -453,6 +467,8 @@ class Engine:
             result["verify"] = verdict
         if lang:
             result["lang_guard"] = lang
+        if retried:
+            result["retried"] = True
         if cut:
             result["truncated"] = True
         return result
