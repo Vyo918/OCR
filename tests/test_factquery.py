@@ -1,6 +1,9 @@
+import os
 import unittest
+from unittest import mock
 
-from docsearch import factquery
+from docsearch import config, factquery
+from docsearch.search import Engine
 
 
 def row(i, entity, attr, value, source='calc', family=None, index=None, unit='', **extra):
@@ -186,3 +189,68 @@ class FactQueryTests(unittest.TestCase):
         result = factquery.context('初沉池幾槽?體積各多少?', rows)
         self.assertEqual(len(result['rows']), 24)
         self.assertLessEqual({f'F{i:03}' for i in range(1, 10)}, {r['id'] for r in result['rows']})
+
+
+CHUNK = {"id": "D#0", "doc": "D", "kind": "block", "bbox": [0, 0, 20, 10], "body": "初沉池 3 槽", "text": "初沉池 3 槽", "section": ""}
+DIRECT_TEXT = ('初沉池共 6 槽，各槽有效容積：\n'
+               '- 計算書 (1)：80.61 m³（長 7.9 m × 寬 3.52 m × 有效水深 2.9 m）[F001]\n'
+               '- 計算書 (2)：80.61 m³（長 7.9 m × 寬 3.52 m × 有效水深 2.9 m）[F002]\n'
+               '- 計算書 (3)：80.61 m³（長 7.9 m × 寬 3.52 m × 有效水深 2.9 m）[F003]\n'
+               '- 初沉池(1-4)：51.44 m³（平面實測 長 7.9 m × 寬 3.52 m × 水深 1.85 m）[F005]\n'
+               '- 初沉池(1-5)：68.33 m³（平面實測 長 7.9 m × 寬 3.52 m × 水深 2.457 m）[F007]\n'
+               '- 初沉池(1-6)：51.44 m³（平面實測 長 7.9 m × 寬 3.52 m × 水深 1.85 m）[F009]\n'
+               '計算書 3 槽依計算書尺寸計算；(1-4)、(1-5)、(1-6) 依平面圖實測尺寸計算；其餘標籤 (1-1)、(1-2)、(1-3) 未另標示尺寸，即計算書 3 槽（逐槽對應圖面未標示）。')
+
+
+class DirectAnswerTests(unittest.TestCase):
+    def test_consistent_sized_count_gives_direct_answer(self):
+        self.assertEqual(factquery.context('初沉池幾槽?體積各多少?', FactQueryTests.volume_rows(None))['direct'], DIRECT_TEXT)
+
+    def test_no_direct_answer_when_scoped_or_not_sized(self):
+        rows = FactQueryTests.volume_rows(None)
+        for question in ('初沉池計算書幾槽體積多少?', '初沉池平面圖幾槽體積多少?', '初沉池設計幾槽體積多少?', '初沉池共幾槽？'):
+            with self.subTest(question=question):
+                self.assertIsNone(factquery.context(question, rows)['direct'])
+
+    def test_no_direct_answer_when_counts_disagree(self):
+        rows = [r for r in FactQueryTests.volume_rows(None) if not (r['source'] == 'plan_label' and r['index'] == '1-6')]
+        self.assertIsNone(factquery.context('初沉池幾槽?體積各多少?', rows)['direct'])
+
+
+class DirectAnswerEngineTests(unittest.TestCase):
+    def engine(self):
+        e = Engine.__new__(Engine)
+        e.chunks = [CHUNK]
+        e.outlines = {"D": ["outline"]}
+        return e
+
+    def prepared(self, question):
+        fx = factquery.context(question, FactQueryTests.volume_rows(None))
+        return {"queries": [], "cand": [0], "best": [0], "ev": [CHUNK], "fx": fx}
+
+    def test_direct_answer_skips_llm(self):
+        e = self.engine()
+        question = '初沉池幾槽?體積各多少?'
+        with mock.patch.dict(os.environ, {"DOCSEARCH_ABSENT_GUARD": "0", "DOCSEARCH_DIRECT_ANSWER": "1"}), \
+                mock.patch.object(config, "REREAD", "0"), mock.patch.object(config, "VERIFY", False), \
+                mock.patch.object(e, "prepare", return_value=self.prepared(question)), \
+                mock.patch.object(e, "chat", side_effect=RuntimeError("LLM must not run")) as chat:
+            result = e.answer(question)
+        self.assertEqual(chat.call_count, 0)
+        self.assertEqual(result["answer"], DIRECT_TEXT)
+        self.assertTrue(result["direct"])
+        self.assertEqual(result["reasoning"], "")
+        self.assertEqual(result["llm"], config.LLM_ID)
+        self.assertIn("facts", result)
+        self.assertIn("computed", result)
+
+    def test_switch_off_calls_llm(self):
+        e = self.engine()
+        question = '初沉池幾槽?體積各多少?'
+        with mock.patch.dict(os.environ, {"DOCSEARCH_ABSENT_GUARD": "0", "DOCSEARCH_DIRECT_ANSWER": "0"}), \
+                mock.patch.object(config, "REREAD", "0"), mock.patch.object(config, "VERIFY", False), \
+                mock.patch.object(e, "prepare", return_value=self.prepared(question)), \
+                mock.patch.object(e, "chat", return_value=("初沉池有6槽 [F001]", "")) as chat:
+            result = e.answer(question)
+        self.assertEqual(chat.call_count, 1)
+        self.assertNotIn("direct", result)

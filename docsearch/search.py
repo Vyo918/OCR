@@ -396,6 +396,17 @@ class Engine:
                 "evidence": [{"id": c["id"], "doc": c["doc"], "bbox": c["bbox"], "text": c["body"]} for _, c in nearest],
                 "context": config.CONTEXT_MODE, "llm": config.LLM_ID, "absent": {"term": hit["term"], "nearest": [line for line, _ in nearest]}}
 
+    def _fact_sources(self, ev: list[dict], best: list[int], fx: dict) -> None:
+        """Append to ev, in place, the chunks the fact rows cite: up to 8 chunks beyond the reranked top."""
+        by_id = {c["id"]: c for c in self.chunks}
+        seen = {c["id"] for c in ev}
+        for row in fx["rows"]:
+            for src in row["src"]:
+                ident = src["chunk"]
+                if ident not in seen and ident in by_id and len(seen) - len(best) < 8:
+                    ev.append(by_id[ident])
+                    seen.add(ident)
+
     def answer(self, question: str, top: int = config.TOP_K, lock=None) -> dict:
         if os.environ.get("DOCSEARCH_ABSENT_GUARD", "1") == "1":
             hit = absent.check(question, self.chunks)
@@ -404,6 +415,11 @@ class Engine:
         with lock if lock is not None else contextlib.nullcontext():
             p = self.prepare(question, top)
             queries, cand, best, ev, fx = p["queries"], p["cand"], p["best"], p["ev"], p["fx"]
+            if fx and fx.get("direct") and os.environ.get("DOCSEARCH_DIRECT_ANSWER", "1") == "1":
+                self._fact_sources(ev, best, fx)
+                return {"question": question, "queries": queries, "answer": fx["direct"], "reasoning": "",
+                        "evidence": [{"id": c["id"], "doc": c["doc"], "bbox": c["bbox"], "text": c["body"]} for c in ev],
+                        "context": config.CONTEXT_MODE, "llm": config.LLM_ID, "facts": fx["rows"], "computed": fx["computed"], "direct": True}
             rr = self.rereader().run(ev, fx) if config.REREAD != "0" else None
             system, user = self.build_prompt(question, ev, fx, rr["text"] if rr else None)
         ans, reasoning = self.chat(system, user)
@@ -424,14 +440,7 @@ class Engine:
                 contexts = [c["text"] for c in ev]
             ans = answerfmt.normalize(ans, question, contexts + ([fx["text"]] if fx else []))
         if fx:
-            by_id = {c["id"]: c for c in self.chunks}
-            seen = {c["id"] for c in ev}
-            for row in fx["rows"]:
-                for src in row["src"]:
-                    ident = src["chunk"]
-                    if ident not in seen and ident in by_id and len(seen) - len(best) < 8:
-                        ev.append(by_id[ident])
-                        seen.add(ident)
+            self._fact_sources(ev, best, fx)
         result = {"question": question, "queries": queries, "answer": ans, "reasoning": reasoning,
                   "evidence": [{"id": c["id"], "doc": c["doc"], "bbox": c["bbox"], "text": c["body"]} for c in ev], "context": config.CONTEXT_MODE, "llm": config.LLM_ID}
         if os.environ.get("DOCSEARCH_ANSWER_FORMAT", "1") == "1":

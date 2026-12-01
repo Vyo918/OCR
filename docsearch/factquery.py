@@ -228,11 +228,17 @@ def _by_index(rows):
     return [first[k] for k in sorted(first)]
 
 
-def _sized_lines(rows, labels):
-    """Per-tank volumes from calc tank_dims and plan-measured effective_volume rows, reconciled to the labels-by-name count."""
+def _sized_rows(rows):
+    """Calc-sheet tank_dims rows and plan-measured effective_volume rows, one per index."""
     calc = _by_index(r for r in rows if r.get('source') == 'calc' and r.get('attr') == 'tank_dims' and r.get('index'))
     measured = _by_index(r for r in rows if r.get('source') == 'plan_dims' and r.get('attr') == 'effective_volume'
                          and r.get('index') and isinstance(r.get('value'), (int, float)))
+    return calc, measured
+
+
+def _sized_lines(rows, labels):
+    """Per-tank volumes from calc tank_dims and plan-measured effective_volume rows, reconciled to the labels-by-name count."""
+    calc, measured = _sized_rows(rows)
     calc_vols = [f'{r["index"]} {r["extra"]["volume"]:.2f} m3 [calc sheet, {r["id"]}]' for r in calc if isinstance(r.get('extra', {}).get('volume'), (int, float))]
     plan_vols = [f'{r["index"]} {r["value"]:.2f} m3 [plan measurement, {r["id"]}]' for r in measured]
     lines = []
@@ -245,6 +251,43 @@ def _sized_lines(rows, labels):
         else:
             lines.append(f'calc sheet sizes {len(calc)} tanks, plan measurement sizes {len(measured)}, labels by name {labels}: report each source')
     return lines
+
+
+DIRECT_EXCLUDE = ('計算', '设计', '設計', '平面', '實測', '实测', '計算書')
+
+
+def _m(v):
+    return f'{v:g}'
+
+
+def _direct(rows, query):
+    """The whole answer to a sized family count the drawings reconcile: calc-sheet and plan-measured tanks together are the plan labels by name. None when the question is scoped to one source or one index, or the counts disagree."""
+    if not _sized(query) or query.pipe or query.indexes or query.scope or any(_fold(t) in query.text for t in DIRECT_EXCLUDE):
+        return None
+    calc_rows, measured = _sized_rows(rows)
+    labels = sorted({str(r['index']) for r in rows if r.get('source') == 'plan_label' and r.get('family') == query.family and r.get('index')})
+    covered = [str(r['index']) for r in measured]
+    if not calc_rows or not measured or len(calc_rows) + len(measured) != len(labels) or not set(covered) <= set(labels):
+        return None
+    if not all(isinstance(r.get('extra', {}).get('volume'), (int, float)) for r in calc_rows):
+        return None
+    geometry = {str(r['index']): r.get('extra', {}) for r in rows if r.get('source') == 'plan_dims' and r.get('attr') == 'tank_dims' and r.get('index')}
+    lines = []
+    for r in calc_rows:
+        e = r['extra']
+        size = f'（長 {_m(e["L"])} m × 寬 {_m(e["W"])} m × 有效水深 {_m(e["D"])} m）' if all(k in e for k in ('L', 'W', 'D')) else ''
+        lines.append(f'- 計算書 {r["index"]}：{e["volume"]:.2f} m³{size}[{r["id"]}]')
+    for r in measured:
+        g = geometry.get(str(r['index']), {})
+        size = f'（平面實測 長 {_m(g["length_m"])} m × 寬 {_m(g["width_m"])} m × 水深 {_m(g["depth_m"])} m）' if all(k in g for k in ('length_m', 'width_m', 'depth_m')) else ''
+        lines.append(f'- {query.family}({r["index"]})：{r["value"]:.2f} m³{size}[{r["id"]}]')
+    n = len(calc_rows)
+    measured_text = '、'.join(f'({i})' for i in covered)
+    uncovered = '、'.join(f'({i})' for i in labels if i not in covered)
+    head = f'{query.family}共 {n + len(measured)} 槽，各槽有效容積：'
+    tail = (f'計算書 {n} 槽依計算書尺寸計算；{measured_text} 依平面圖實測尺寸計算；'
+            f'其餘標籤 {uncovered} 未另標示尺寸，即計算書 {n} 槽（逐槽對應圖面未標示）。')
+    return '\n'.join([head, *lines, tail])
 
 
 def compute(rows, query, all_rows=None):
@@ -360,4 +403,4 @@ def context(question, rows):
     if computed:
         lines.append('Computed by code from these rows (exact):')
         lines.extend('- ' + line for line in computed)
-    return {'rows': shown, 'computed': computed, 'text': '\n'.join(lines)}
+    return {'rows': shown, 'computed': computed, 'text': '\n'.join(lines), 'direct': _direct(selected, query)}
