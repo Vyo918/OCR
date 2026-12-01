@@ -63,6 +63,44 @@ class CalcRows(unittest.TestCase):
         self.assertAlmostEqual(sum(r['extra']['volume'] for r in tanks), 223.104)
         self.assertTrue(any(r['source'] == 'check' and r['extra'].get('printed') == 223.12
                             and r['extra']['consistent'] for r in result))
+        self.assertTrue(any(r['entity'] == '初沉池' and r['attr'] == 'retention_time'
+                            and r['value'] == 13.1 and r['unit'] == 'hr' for r in result))
+
+    def test_required_volumes_and_calculation_units(self):
+        from docsearch.facts_calc import rows
+        lines = [
+            ('三、處理單元功能計算', [369, 2162, 750, 2200]),
+            ('1. 初沉池', [388, 2197, 550, 2230]),
+            ('3.接觸曝氣池：（預計BOD去除率為80%，SS去除80%）', [1212, 1027, 1705, 1072]),
+            ('A. 設計參數：', [1250, 1064, 1450, 1100]),
+            ('需要池體體積：68/0.3 =226.67m3', [1268, 1203, 1615, 1240]),
+            ('B. 規劃計算：', [1250, 1270, 1450, 1310]),
+            ('採用池體有效容積：280.33m3> 226.67m3....0K', [1258, 1502, 1724, 1541]),
+            ('d.實際容積負荷', [1282, 1605, 1425, 1642]),
+            ('L=68÷280.33÷ 0.24kg/m3.d < 0.3kg/m3.d....0K', [1270, 1635, 1808, 1681]),
+            ('e. 空氣量需求計算', [1283, 1673, 1441, 1707]),
+            ('總需氧量=2.0kg02/kgB0D5× 68kg/d=136kg02/d', [1268, 1738, 1783, 1783]),
+            ('f.鼓風機風量需求計算', [1280, 1900, 1500, 1940]),
+            ('4.終沉池', [1845, 312, 1963, 350]),
+            ('f.沉澱池泵浦', [1919, 927, 2083, 964]),
+            ('污泥體積=200×425÷1000÷0.0', [1947, 994, 2399, 1036]),
+            ('1000÷0.02÷1030÷4.13m3/day', [2240, 994, 2739, 1042]),
+            ('7.污泥貯留池：', [3655, 332, 3838, 374]),
+            ('需要容積=4.13×1/2×20=41.3m3', [3705, 504, 4192, 547]),
+            ('B.規劃計算：', [3700, 550, 3900, 590]),
+        ]
+        result = rows(facts.sheets(chunks(lines), DOCS)[0])
+        for entity, attr, label, value, unit in (
+            ('接觸曝氣池', 'required_volume', '需要池體體積', 226.67, 'm3'),
+            ('接觸曝氣池', 'effective_volume', '採用池體有效容積', 280.33, 'm3'),
+            ('接觸曝氣池', 'other', 'd.實際容積負荷', 0.24, 'kg/m3.d'),
+            ('接觸曝氣池', 'other', '總需氧量', 136, 'kgO2/d'),
+            ('終沉池', 'sludge_volume', '污泥體積', 4.13, 'm3/d'),
+            ('污泥貯留池', 'required_volume', '需要容積', 41.3, 'm3'),
+        ):
+            with self.subTest(entity=entity, label=label):
+                self.assertTrue(any((r['entity'], r['attr'], r['label'], r['value'], r['unit']) ==
+                                    (entity, attr, label, value, unit) for r in result))
 
     def test_sewage_total_check(self):
         from docsearch.facts_calc import rows

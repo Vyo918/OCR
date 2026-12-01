@@ -152,19 +152,25 @@ def rows(sheet):
         label = text[:sep.start()].strip()
         if label in ('V', 'DT', 'L'):
             label = path[3] or path[2] or label
-        valtext = re.split(r'\.{2,}|-{2,}|0K|OK', text[sep.end():], maxsplit=1, flags=re.I)[0]
+        valtext = re.split(r'\.{2,}|-{2,}|(?:0K|OK)(?![A-Za-z])', text[sep.end():], maxsplit=1, flags=re.I)[0]
         parts = re.split(r'[<>]', valtext, maxsplit=1)
         target = parts[0]
-        nums = list(re.finditer(r'(?<![A-Za-z\d.])\d[\d,]*(?:\.\d+)?\s*(?:\(\s*hr\s*\)|Nm3/min|m3/人\.d|m3/m3/min|m3/min|m3/(?:day|d|日)|m3/m2\.d|CMD|kg/d|mg/[!1lL]|m2|m3|mH|HP|hr|小時|分鐘|人|台|只|m)?', target, re.I))
+        nums = list(re.finditer(r'(?<![A-Za-z\d.])\d[\d,]*(?:\.\d+)?\s*(?:\(\s*hr\s*\)|Nm3/min|m3/人\.d|m3/m3/min|m3/min|m3/(?:day|d|日)|m3/m2\.d|CMD|kg[0O]2/kgB[0O]D5|kg[0O]2/d|kg/m3\.d|kg/d|mg/[!1lL]|m2|m3|mH|HP|hr|小時|分鐘|人|台|只|m)?', target, re.I))
         if not nums:
             continue
         chosen = nums[0] if len(parts) > 1 and not re.search(r'[=÷×+]', target) else nums[-1]
         q = facts.quantity(re.sub(r'\(\s*hr\s*\)', 'hr', chosen.group(), flags=re.I))
-        if q and re.search(r'kg/d', chosen.group(), re.I):
-            q.update(unit='kg/d', unit_si='kg/d')
+        unit = re.search(r'kg[0O]2/d|kg/m3\.d|kg/d', chosen.group(), re.I)
+        if q and unit:
+            canonical = 'kgO2/d' if re.fullmatch(r'kg[0O]2/d', unit.group(), re.I) else unit.group().lower()
+            q.update(unit=canonical, unit_si=canonical)
         if not q:
             continue
         attr = _attribute(label)
+        if re.search(r'(?:需要|所需).*(?:容積|體積|容量)', label):
+            attr = 'required_volume'
+        if re.search(r'污泥(?:體積|容積|容量)', label):
+            attr = 'sludge_volume'
         if '有效容量' in label or '實際容量' in label or ('有效容量' in path[3] and text.startswith('V=')) or ('實際容量' in path[3] and text.startswith('V=')):
             attr = 'effective_volume'
         if '污水量' in label:

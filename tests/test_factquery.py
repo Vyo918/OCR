@@ -15,6 +15,30 @@ def row(i, entity, attr, value, source='calc', family=None, index=None, unit='',
 
 
 class FactQueryTests(unittest.TestCase):
+    def test_required_volume_precedes_adopted_volume(self):
+        for entity, required, adopted in (('接觸曝氣池', 226.67, 280.33),
+                                         ('污泥貯留池', 41.3, 71.41)):
+            rows = [row(1, entity, 'effective_volume', adopted, unit='m3'),
+                    row(2, entity, 'required_volume', required, unit='m3')]
+            for qualifier in ('所需', '需要', '計算所需'):
+                with self.subTest(entity=entity, qualifier=qualifier):
+                    result = factquery.context(f'{entity}{qualifier}容積是多少？', rows)
+                    self.assertEqual([r['value'] for r in result['rows']], [required, adopted])
+            result = factquery.context(f'{entity}容積是多少？', rows)
+            self.assertEqual([r['value'] for r in result['rows']], [adopted])
+
+    def test_sludge_volume_and_actual_retention_time(self):
+        rows = [row(1, '終沉池', 'effective_volume', 59.45, unit='m3'),
+                row(2, '終沉池', 'sludge_volume', 4.13, unit='m3/d'),
+                row(3, '初沉池', 'retention_time', 12, unit='hr'),
+                row(4, '初沉池', 'retention_time', 13.1, unit='hr')]
+        rows[2]['label'] = '設計水力停留時間'
+        rows[3]['label'] = '停留時間'
+        result = factquery.context('終沉池污泥體積是多少？', rows)
+        self.assertEqual(result['rows'][0]['value'], 4.13)
+        result = factquery.context('初沉池實際停留時間是多少？', rows)
+        self.assertEqual(result['rows'][0]['value'], 13.1)
+
     def test_index_and_fallback(self):
         rows = [row(1, '初沉池', 'effective_depth', 3.2, family='初沉池', index='(1)', unit='m'),
                 row(2, '初沉池(1-5)', 'label_depth', 1.85, 'plan_label', '初沉池', '1-5', 'm')]
