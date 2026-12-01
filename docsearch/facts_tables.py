@@ -113,7 +113,7 @@ def _pump(sheet):
             for attr, label, pattern in [('qty','數量',r'\d+\s*台'), ('flow','流量',r'[><≥≤]?\s*\d+(?:\.\d+)?\s*L\s*/\s*min'), ('hp','馬力',r'\d+(?:\.\d+)?\s*HP')]:
                 m = re.search(pattern, text, re.I)
                 if m: attrs.append((attr, label, quantity(m.group())))
-            power = re.search(r'(\d)\D?\s*(\d{3})\s*V\s*(\d{2})\s*HZ', text, re.I)
+            power = re.search(r'([13])(?:\D|[06])?\s*(\d{3})\s*V\s*(\d{2})\s*HZ', text, re.I)
             if power:
                 q = quantity(power.group(2))
                 q.update(unit='V', unit_si='V')

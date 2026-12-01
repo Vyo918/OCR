@@ -5,7 +5,7 @@ import re
 _NUMBER = r"\d+(?:\.\d+)?"
 _UNIT = re.compile(rf"(?<![\w.])({_NUMBER})[ \t]*(v|hz|m3|m³)(?![\w])", re.IGNORECASE)
 _RATING = re.compile(rf"(?<![A-Za-z0-9_.])({_NUMBER})[ \t]*V(?:[ \t]*[、，,][ \t]*|[ \t]+)({_NUMBER})[ \t]*Hz(?![\w])", re.IGNORECASE)
-_ROW = re.compile(rf"電源\s+([13])[ \t]+({_NUMBER})[ \t]*V[ \t]+({_NUMBER})[ \t]*Hz(?![\w])", re.IGNORECASE)
+_ROW = re.compile(rf"電源\s*(?:=\s*)?([13]|單相|三相)[ \t]+({_NUMBER})[ \t]*V[ \t]+({_NUMBER})[ \t]*Hz(?![\w])", re.IGNORECASE)
 _PHASE_MARK = re.compile(rf"(?<![\w.])([13])[ \t]*[Øøφψ][ \t]*(?={_NUMBER}[ \t]*V(?![\w]))")
 _STRAY = re.compile(r"(?<![\w.])([13])[ \t]+$")
 _PHASE = re.compile(r"單相|单相|三相|single[ -]?phase|three[ -]?phase|\b[13][ -]?phase\b", re.IGNORECASE)
@@ -40,7 +40,7 @@ def _rating_phase(formatted: str, contexts: list[str]) -> str:
     if len(ratings) != 1:
         return formatted
     rating = ratings[0]
-    phases = {row.group(1) for text in contexts for row in _ROW.finditer(text)
+    phases = {row.group(1).replace("單相", "1").replace("三相", "3") for text in contexts for row in _ROW.finditer(text)
               if row.group(2) == rating.group(1) and row.group(3) == rating.group(2)}
     if len(phases) != 1:
         return formatted
@@ -66,8 +66,8 @@ def _voltage_phase(formatted: str, contexts: list[str]) -> str:
     if len(volts) != 1 or "hz" in formatted.lower():
         return formatted
     volt = volts[0]
-    rows = {(row.group(1), row.group(3)) for text in contexts for row in _ROW.finditer(text)
-            if row.group(2) == volt.group(1)}
+    rows = {(row.group(1).replace("單相", "1").replace("三相", "3"), row.group(3))
+            for text in contexts for row in _ROW.finditer(text) if row.group(2) == volt.group(1)}
     if len(rows) != 1:
         return formatted
     phase, hz = rows.pop()

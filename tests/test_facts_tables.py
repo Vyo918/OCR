@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 from docsearch.facts import sheets, dedupe, stitch
 from docsearch.facts_tables import rows
+from docsearch import answerfmt, factquery
 from tests.facts_fixtures import chunks, DOCS
 
 
@@ -31,6 +32,25 @@ class Tables(unittest.TestCase):
         r = rows(s)
         self.assertTrue(any(x['value'] == 3 for x in r))
         self.assertTrue(any(x['value_si'] == 1.86 for x in r))
+
+    def test_pump_power_keeps_numeric_voltage_and_renders_full_spec(self):
+        for reading, voltage, expected in [
+            ('3φ 380V 60Hz', 380, '三相 380V 60Hz'),
+            ('1φ 220V 60Hz', 220, '單相 220V 60Hz'),
+            ('30 380V 60HZ', 380, '三相 380V 60Hz'),
+            ('36 380V 60HZ', 380, '三相 380V 60Hz'),
+        ]:
+            with self.subTest(reading=reading):
+                s = sheet([('污水泵A規格', [100,100,220,120]),
+                           (f'電源 {reading}', [100,140,220,155])])
+                power = next(r for r in rows(s) if r['attr'] == 'power')
+                self.assertEqual((power['value'], power['unit'], power['value_si'], power['unit_si']),
+                                 (voltage, 'V', voltage, 'V'))
+                power['id'] = 'F001'
+                context = factquery.context('污水泵A的電源', [power])['text']
+                self.assertIn(f'電源 = {expected}', context)
+                self.assertEqual(answerfmt.normalize(f'{voltage}V', '電源', [context]), expected)
+                self.assertEqual(answerfmt.normalize(f'{voltage}V 60Hz', '電源', [context]), expected)
 
     def test_bore_requires_an_inch_mark(self):
         for reading, expected in [('5', None), ('2', None), ('2°', 2), ('3"', 3), ('4吋', 4), ('6″', 6)]:

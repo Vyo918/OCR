@@ -212,6 +212,10 @@ def _v(r):
     value = r.get('value')
     if value is None:
         return _dims(r) or ''
+    extra = r.get('extra', {})
+    if r.get('attr') == 'power' and extra.get('phase') in (1, 3) and extra.get('frequency') is not None:
+        phase = '單相' if extra['phase'] == 1 else '三相'
+        return f'{phase} {calc.fmt(value)}V {extra["frequency"]}Hz'
     return (r.get('op') or '') + (calc.fmt(value) if isinstance(value, (int, float)) else str(value or '')) + (' ' + r['unit'] if r.get('unit') else '')
 
 
