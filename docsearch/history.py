@@ -38,7 +38,7 @@ FORBIDDEN_KEYS = {"question", "reference", "answer", "model_answer", "evidence_i
 ROW_FIELDS = ("id", "category", "difficulty", "grade", "seconds")
 ANSWER_CAP = 3000
 DOCS_DIR = Path(__file__).resolve().parents[1] / "docs"
-CITATION_LINE = re.compile(r"^.+?#\d+(?:\s*,\s*.+?#\d+)*$")
+CITATION_LINE = re.compile(r"[^\s,#]+#\d+")
 LIST_SECTIONS = {
     "experiments": ("id", "title", "date", "status", "purpose", "method", "dataset", "models",
                     "configuration", "environment", "duration", "results", "judgement", "caveats", "artifacts"),
@@ -234,7 +234,7 @@ def _result_files(bench: Path) -> list[Path]:
 def clean_answer(text: str | None) -> str:
     """Drop trailing chunk-id citation lines (e.g. 'drawing#153, drawing#391') and cap the length."""
     lines = (text or "").strip().splitlines()
-    while lines and CITATION_LINE.match(lines[-1].strip()):
+    while lines and all(CITATION_LINE.fullmatch(part.strip()) for part in lines[-1].split(",")):
         lines.pop()
     body = "\n".join(lines).strip()
     return body if len(body) <= ANSWER_CAP else body[:ANSWER_CAP] + " [cut]"

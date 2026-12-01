@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -98,6 +99,21 @@ def private_inputs(tmp: Path, question: str = "FIXTURE QUESTION TEXT") -> tuple[
 
 
 class HistoryTests(unittest.TestCase):
+    def test_clean_answer_citations_and_cap(self):
+        for citation in ("sys#388, sys#368", "drawing#153,drawing#391"):
+            with self.subTest(citation=citation):
+                self.assertEqual(history.clean_answer(f"Answer\n  {citation}  "), "Answer")
+        self.assertEqual(history.clean_answer("Answer with sys#388"), "Answer with sys#388")
+        self.assertEqual(history.clean_answer("x" * 3001 + "\nsys#388"), "x" * 3000 + " [cut]")
+
+    def test_clean_answer_long_mixed_line(self):
+        fragment = "依據: 初沉池(1-3) H=3.5m 4°PVC,通氧管×1支 sys#371 "
+        line = (fragment * (12000 // len(fragment) + 1))[:12000]
+        started = time.perf_counter()
+        result = history.clean_answer(line)
+        self.assertLess(time.perf_counter() - started, 1)
+        self.assertEqual(result, line[:3000] + " [cut]")
+
     def test_model_kind_and_done_dates_are_validated(self):
         data = fixture()
         data["experiments"][0]["date"] = "not recorded"
