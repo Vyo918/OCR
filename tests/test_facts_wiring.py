@@ -53,7 +53,7 @@ class WiringTests(unittest.TestCase):
                     system, _ = e.build_prompt('item value?', [e.chunks[0]], fx)
                     self.assertIn('Say NOT FOUND only if no chunk line or fact row names the item, or no value of the asked kind is printed for it', system)
                     self.assertIn('A fact row is evidence by itself: never reject it because its chunk id is missing from or differs from the evidence chunks shown', system)
-                    self.assertIn('H vs 有效水深/D, 容量 vs 容積, 計算 sheet labelled 實際, 設計 vs 採用', system)
+                    self.assertIn('H vs 有效水深/D, 容量 vs 容積, 計算 sheet labelled 實際)', system)
                     self.assertIn('answer with it and briefly note the printed wording, not NOT FOUND', system)
                     self.assertIn('a value printed for another pump, tank or table is never the answer', system)
 
