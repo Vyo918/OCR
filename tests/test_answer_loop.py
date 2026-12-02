@@ -37,6 +37,12 @@ class CutRepetitionTests(unittest.TestCase):
         ans = "依據：\n" + rows + "\n結論：揚程要求是 >17 M。"
         self.assertEqual(cut_repetition(ans), (ans, False))
 
+    def test_loop_drifting_between_scripts_is_cut(self):
+        drifted = LOOP.replace("图", "圖")
+        cut, flagged = cut_repetition(PREFIX + LOOP * 12 + drifted * 2 + drifted[:20])
+        self.assertTrue(flagged)
+        self.assertEqual(cut, PREFIX + LOOP + NOTE)
+
 
 class AnswerLoopTests(unittest.TestCase):
     def run_answer(self, answer):

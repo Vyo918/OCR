@@ -128,12 +128,13 @@ _REPEAT_NOTE = "\n（回答重複，已截斷）"
 
 def cut_repetition(text: str) -> tuple[str, bool]:
     """Cut a runaway loop. A loop runs to the end of `text`: a span of 8-300 chars repeated back-to-back 4+ times, then at
-    most a partial copy (whitespace runs compare equal); a repeat followed by other text is the model's own list and stays.
-    The cut keeps text up to the first copy of the earliest 4x repeat, since the model may drift (图 -> 圖) mid-loop.
+    most a partial copy (whitespace runs compare equal, and so do Traditional/Simplified variants such as 图/圖, since the
+    model drifts between them mid-loop); a repeat followed by other text is the model's own list and stays.
+    The cut keeps text up to the first copy of the earliest 4x repeat.
     Returns (text, True) when it cut, else (text, False)."""
     norm, ends = [], []
     for m in _REPEAT_TOKEN.finditer(text):
-        norm.append(" " if m.group().isspace() else m.group())
+        norm.append(" " if m.group().isspace() else fold(m.group())[:1])
         ends.append(m.end())
     norm = "".join(norm)
     tail = _RUNAWAY.search(norm)
