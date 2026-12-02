@@ -1,16 +1,21 @@
 {
  "schema_version": 1,
-"as_of": "2026-12-01",
+"as_of": "2026-12-02",
  "project": "OCR + QA system for two scanned Taiwanese MEP drawings",
  "default": {
-  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, on the Mac web service; hybrid OCR and fact rows on, code d003f0e.",
+  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, on the Mac web service; hybrid OCR and fact rows on, code 7f5be00.",
   "llm": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "ocr": "hybrid PP-OCRv6-m-u20 + HunyuanOCR on unsure tiles",
   "top_k": 12,
   "seed": 0,
   "facts": true,
-  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code d003f0e, DOCSEARCH_VLM_WORKERS=2.",
+  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code 7f5be00, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
   "measured": [
+   {
+    "scope": "Mac, main150-inst4b-v3, code 2e385c3, all 150 questions, Instruct think off",
+    "hand": "144 / 4 / 2",
+    "seconds": "Mac timing: see main150-inst4b-v3"
+   },
    {
     "scope": "Mac, code f57bdb5, all 150 questions, Instruct think off",
     "hand": "139 / 7 / 4",
@@ -42,7 +47,7 @@
     "seconds": "Mac timing: see the pipeline trace page"
    }
   ],
-  "hand_score": "Instruct on the Mac, code f57bdb5: 139 / 7 / 4 on 150. Earlier Thinking baseline: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
+  "hand_score": "Instruct on the Mac, main150-inst4b-v3 at code 2e385c3: 144 / 4 / 2 on 150; code 7f5be00 is deployed and includes later Q068 and Q078 fixes. Earlier Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
   "caveat": "150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
   "pipeline": [
    {
@@ -146,8 +151,8 @@
    {
     "stage": "15 LLM",
     "component": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-    "version": "bf16 via transformers on MPS (Mac mini, default deployment machine)",
-    "params": "thinking cap 7000 tokens; answer cap 1500; temperature 0.6; top_p 0.95; top_k 20; seed 0",
+    "version": "4-bit via mlx_lm.server on Mac mini, think off",
+    "params": "HTTP sampling: temperature 0.7, top_p 0.8, top_k 20, min_p 0, presence_penalty 1.0; one retry after repetition cut with presence_penalty 1.5 and repetition_penalty 1.1",
     "role": "Reader and answer writer"
    },
    {
@@ -174,10 +179,10 @@
   ]
  },
  "best": {
-  "run": "main150-inst4b",
+  "run": "main150-inst4b-v3",
   "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
-  "hand": "139 / 7 / 4 on 150",
-  "headline": "Best Mac 150-question result: Instruct 139 / 7 / 4; newer code than the Thinking runs. Earlier retained 40: 33 / 1 / 6.",
+  "hand": "144 / 4 / 2 on 150",
+  "headline": "Best Mac 150-question result: Instruct 144 / 4 / 2 at 2e385c3; later fixes deployed at 7f5be00. Earlier retained 40: 33 / 1 / 6.",
   "comparison": [
    {
     "config": "4B + fact rows, top-12",
@@ -423,6 +428,70 @@
   }
  ],
  "experiments": [
+  {
+   "id": "instruct-loop-guard",
+   "title": "Instruct repetition guard and prompt rules",
+   "date": "2026-12-01 to 2026-12-02",
+   "status": "done",
+   "purpose": "Stop repeated answers and improve handling of garbled labels and required values.",
+   "method": "Think-off HTTP sampling uses temperature 0.7, top_p 0.8, top_k 20, min_p 0 and presence_penalty 1.0. When cut_repetition cuts an answer, retry once with presence_penalty 1.5 and repetition_penalty 1.1; mark the result retried. Prompt rules cover garbled labels and required (所需/需要) values.",
+   "dataset": "Ten repetitions of 初沉至調整池連通管數量?及尺寸? against the web index; the other two web questions checked.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["DOCSEARCH_PRESENCE_PENALTY=1.0", "DOCSEARCH_RETRY_PRESENCE_PENALTY=1.5"],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "16–104 s per pipe question; direct 初沉池 answer ~2 s.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["Repetition", "0 cut, 6 retried; previously looped and was cut"],
+     ["Pipe answers", "3 gave 4\" ×1 + 6\" ×2 (3 pipes); 4 NOT FOUND; 1 wrong count; 1 named the 通過管 label"],
+     ["Other web questions", "初沉池 six volumes right via direct answer; 消防泵浦 NOT FOUND, correct"]
+    ]
+   },
+   "judgement": "Kept the guard, but none of the ten pipe answers was fully right: the drawing has 6\" PVC 連通管 ×2 and a separate 4\" 通氣管 ×1. The scan reads the label as 通氧管/通過管/通送管.",
+   "caveats": ["Ten repetitions on one web question."],
+   "artifacts": ["7ba725c"]
+  },
+  {
+   "id": "pipe-label-crops",
+   "title": "Pipe-label crop re-read",
+   "date": "2026-12-01 to 2026-12-02",
+   "status": "done",
+   "purpose": "Recover pipe labels from the raft sheet.",
+   "method": "Re-read 37 pipe-label/elevation crops with HunyuanOCR-1.5 and PP-OCR at 1×, 2× and 3×.",
+   "dataset": "37 raft-sheet pipe-label/elevation crops.",
+   "models": ["hybrid-u20"],
+   "configuration": ["HunyuanOCR-1.5 and PP-OCR at 1×/2×/3×"],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "HunyuanOCR ~40 s per scale (~1.05 s/crop); PP-OCR ~3 s.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [["Label recovery", "Neither engine produced 連通管 or 通氣管 at any scale; names and counts stayed wrong."]]
+   },
+   "judgement": "Rejected; no code change.",
+   "caveats": ["Limited to the existing scan and these crops."],
+   "artifacts": ["No code."]
+  },
+  {
+   "id": "calc-rows-dec01",
+   "title": "Pump power and calculation-sheet fact rows",
+   "date": "2026-12-01 to 2026-12-02",
+   "status": "done",
+   "purpose": "Correct pump phase rendering and calculation-sheet values and ranking.",
+   "method": "Power rows render 三相/單相 V Hz (Q126, Q139). Commit 2e385c3 adds required_volume and sludge_volume and corrects 接觸曝氣池 total oxygen demand from 2 to 136 kgO2/d (Q035, Q065, Q068, Q069, Q083, Q105). Commit 62e2729 adds volume_loading and ranks design rows lower for questions with 實際 (Q068). Commit 7f5be00 adds m3/m2.d units and surface_loading (Q078).",
+   "dataset": "Targeted fact-row questions and main150-inst4b-v3.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Fact rows on."],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Not recorded.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [["Follow-up", "Q068 and Q078 re-checked after the run using a 15-question rerun at 62e2729 and the web check."]]
+   },
+   "judgement": "Kept.",
+   "caveats": ["The 150-question score predates the later Q068 and Q078 fixes."],
+   "artifacts": ["2e385c3", "62e2729", "7f5be00"]
+  },
   {
    "id": "tank-wording-lang-guard",
    "title": "Tank wording and language guard",
@@ -4124,6 +4193,17 @@
  ],
  "comparisons": [
   {
+   "id": "pipe-label-crops",
+   "title": "Should pipe-label crops be re-read at higher scales?",
+   "date": "2026-12-02",
+   "a_run": null,
+   "b_run": null,
+   "differs": ["HunyuanOCR-1.5 versus PP-OCR", "1×, 2× and 3× crops"],
+   "same": ["37 raft-sheet pipe-label/elevation crops"],
+   "verdict": "Reject: neither engine produced 連通管 or 通氣管 at any scale; names and counts stayed wrong. HunyuanOCR took ~40 s per scale (~1.05 s/crop), PP-OCR ~3 s.",
+   "verdict_kind": "reject"
+  },
+  {
    "id": "heldout79-fixed-baseline",
    "title": "Held-out fixed versus baseline",
    "date": "2026-11-19",
@@ -4591,6 +4671,29 @@
   }
  ],
  "runs": [
+  {
+   "run": "main150-inst4b-v3",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
+   "experiment": "calc-rows-dec01",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code 2e385c3, DOCSEARCH_LLM_THINK=off, initially 3 workers, then 1 worker",
+   "hand": [
+    {
+     "scope": "all 150",
+     "correct": 144,
+     "partial": 4,
+     "wrong": 2,
+     "source": "hand grading"
+    }
+   ],
+   "notes": "Previous main150-inst4b: 139 / 7 / 4. 107 answers with 3 workers took ~1790 s before the :8097 LLM server crashed with Metal OOM; it crashed twice when three ~7,000-token prompts were processed at once. The remaining 41 ran with 1 worker in 661 s (16.1 s/question), versus ~16.7 s/question with 3 workers. Q068 and Q078 were fixed since, and re-checked in a 15-question rerun at 62e2729 and the web check. Temperature 0.7 sampling flips a few answers: Q030, Q037 and Q044 regressed; Q035 gave NOT FOUND once in a rerun despite its fact row being selected first.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
   {
    "run": "main150",
    "label": "Qwen3-4B-Thinking 4-bit, uncapped (Mac 150)",
@@ -19271,6 +19374,11 @@
  ],
  "milestones": [
   {
+   "date": "2026-12-02",
+   "commit": "7f5be00",
+   "title": "Mac :8010 deployed at 7f5be00; web LLM :8081 decode/prompt concurrency lowered from 4 to 2 after OOMs. Upload cache reused under the new key; index ready in 16 s. Five questions submitted at once, so later answers queued: 消防泵浦 NOT FOUND (11 s), 初沉池 six volumes right (21 s), Q068 0.24 kg/m3.d (72 s), Q078 15.26 m3/m2.d (82 s), 連通管 still not right (92 s)."
+  },
+  {
    "date": "2026-11-30",
    "commit": "f57bdb5",
    "title": "Mac :8010 switched to Qwen3-4B-Instruct-2507 4-bit, think off"
@@ -19437,6 +19545,8 @@
   }
  ],
  "findings": [
+  "main150-inst4b-v3 scored 144 / 4 / 2 on 150 at 2e385c3, versus 139 / 7 / 4 for main150-inst4b.",
+  "On the M4, concurrency 3 gave no throughput gain over 1 and caused Metal OOM with three ~7,000-token prompts.",
   "Mac reader budget: Instruct scored 139 / 7 / 4 on 150 and was about 4.5x faster than Thinking cap 7000 (136 / 2 / 12), but the code differed.",
   "Overnight benchmark OOM came from the idle :8081 LLM server holding 7.9 GB, including a 3.8 GB prompt cache not covered by the MLX cache limit.",
   "Two OCR workers reduced web upload from 870 to 769 s (about 12%) with identical text and boxes.",
@@ -19540,7 +19650,7 @@
   "The 3060 machine's Hugging Face cache was deleted on 2026-11-23; 3060 runs need re-downloads."
  ],
  "open_items": [
-  "連通管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
+  "連通管 and 通氣管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
   "The :8081 LLM server is not a launchd service and does not restart after reboot.",
   "The :8081 prompt cache grows unbounded while idle.",
   "Q111 remains a context gap; Q045 requires the reader to add its two retrieved components.",
