@@ -358,6 +358,8 @@ def _add_security_headers(response, path):
     response.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     if path.startswith('/api/') or '/images/' in path:
         response.headers['Cache-Control'] = 'no-store'
+    elif path == '/' or path.startswith('/static/'):
+        response.headers['Cache-Control'] = 'no-cache'
 
 
 def _security_response(body, status, path):

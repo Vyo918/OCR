@@ -38,7 +38,7 @@ def _stream(messages: list[dict], extra: dict) -> tuple[str, str, str]:
     from .progress import report
     sampling = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
     if config.LLM_THINK == "off":
-        sampling.update(temperature=0.7, top_p=0.8, min_p=0)
+        sampling.update(temperature=float(os.environ.get("DOCSEARCH_TEMPERATURE") or 0.7), top_p=0.8, min_p=0)
         penalty = float(os.environ.get("DOCSEARCH_PRESENCE_PENALTY") or 1.0)
         if penalty:
             sampling["presence_penalty"] = penalty
