@@ -16,7 +16,7 @@ EQUIPMENT = ('泵浦', '鼓風機', '散氣盤', '加藥機', '抽風機', '流�
 SOFT_QUALIFIERS = ('粗氣泡', '細氣泡', '立式', '魯氏')
 ATTRS = {
     'tank_dims': ('設計尺寸',), 'effective_volume': ('有效容積', '有效體積'),
-    'volume_loading': ('容積負荷',),
+    'volume_loading': ('容積負荷',), 'surface_loading': ('表面積負荷',),
     'effective_depth': ('有效水深', '水深'), 'label_depth': ('水深', '深度'),
     'label_width': ('寬度',), 'retention_time': ('停留時間',),
     'flow': ('流量', '水量'), 'design_flow': ('設計水量', '處理水量'),
@@ -120,7 +120,7 @@ def cn_number(s):
     return digits.get(s)
 
 
-_UNITS = r'Nm3/min|m3/人\.d|m3/m3/min|m3/min|m3/(?:day|日|天|d)|立方公尺|CMD|CMM|L/min|mmA[gq]|kg0?2|mg/[!1lL]|mH|cm|mm|HP|m3|m2|小時|分鐘|hr|h|min|吋|["″°]|只|台|組|组|套|支|座|槽|個|人|L|m'
+_UNITS = r'Nm3/min|m3/人\.d|m3/m3/min|m3/m2[./・·](?:day|d)|m3/min|m3/(?:day|日|天|d)|立方公尺|CMD|CMM|L/min|mmA[gq]|kg/m3\.d|kg[0O]2/d|kg0?2|mg/[!1lL]|mH|cm|mm|HP|m3|m2|小時|分鐘|hr|h|min|吋|["″°]|只|台|組|组|套|支|座|槽|個|人|L|m'
 _NUMBER = r'(?:\d[\d,]*(?:\.\d+)?|[一二兩两三四五六七八九十]+)'
 _QUANTITY = re.compile(r'(?P<op>>=|<=|≧|≦|≥|≤|>|<|≈|≒|約|大於)?\s*(?P<num>' + _NUMBER + r')\s*(?P<unit>' + _UNITS + r')?', re.I)
 
@@ -142,6 +142,8 @@ def quantity(text):
         elif '以下' in t[m.end():]: op = '≤'
         elif '左右' in t[m.end():]: op = '~'
     canonical = {'cmd':'m3/d', 'm3/day':'m3/d', 'm3/日':'m3/d', 'm3/天':'m3/d', '立方公尺':'m3', 'cmm':'m3/min', 'nm3/min':'Nm3/min', 'mh':'m', '小時':'hr', 'h':'hr', '分鐘':'min', 'mmag':'mmAq', 'mmaq':'mmAq', 'kg02':'kgO2', 'kg2':'kgO2', 'hp':'HP'}.get(lower, unit)
+    if lower.startswith('m3/m2'): canonical = 'm3/m2.d'
+    if lower in ('kg02/d', 'kgo2/d'): canonical = 'kgO2/d'
     if lower.startswith('mg/'): canonical = 'mg/L'
     if unit in ('只','台','組','组','套','支','座','槽','個'): canonical = 'count'
     if unit == '人': canonical = 'person'

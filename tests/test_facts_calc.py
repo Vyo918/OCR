@@ -9,6 +9,27 @@ from tests.facts_fixtures import chunks, DOCS
 
 
 class CalcRows(unittest.TestCase):
+    def test_surface_loading_units(self):
+        for suffix in ('m3/m2.d', 'm3/m2.day', 'm3/m2/d', 'm3/m2・d', 'm3/m2·d'):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(facts.quantity('12.34' + suffix)['unit'], 'm3/m2.d')
+        self.assertEqual(facts.quantity('410 m3/day')['unit'], 'm3/d')
+        self.assertEqual(facts.quantity('0.5kg/m3.d')['unit'], 'kg/m3.d')
+        for suffix in ('kgO2/d', 'kg02/d'):
+            self.assertEqual(facts.quantity('20' + suffix)['unit'], 'kgO2/d')
+
+    def test_surface_loading_calculation(self):
+        from docsearch.facts_calc import rows
+        lines = [
+            ('三、處理單元功能計算書', [100, 100, 500, 130]),
+            ('4.終沉池', [100, 150, 300, 180]),
+            ('實際表面積負荷=240÷20=12m3/m2.d ...0K', [100, 200, 600, 230]),
+        ]
+        result = rows(facts.sheets(chunks(lines), DOCS)[0])
+        self.assertTrue(any((r['entity'], r['attr'], r['value'], r['unit']) ==
+                            ('終沉池', 'surface_loading', 12, 'm3/m2.d')
+                            for r in result))
+
     def test_cross_column_heading(self):
         from docsearch.facts_calc import rows
         lines = [
