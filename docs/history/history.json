@@ -3,14 +3,19 @@
 "as_of": "2026-12-02",
  "project": "OCR + QA system for two scanned Taiwanese MEP drawings",
  "default": {
-  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, on the Mac web service; hybrid OCR and fact rows on, code 7f5be00.",
+  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, temperature 0.2, on the Mac web service; hybrid OCR and fact rows on, code ce816dc.",
   "llm": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "ocr": "hybrid PP-OCRv6-m-u20 + HunyuanOCR on unsure tiles",
   "top_k": 12,
   "seed": 0,
   "facts": true,
-  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code 7f5be00, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
+  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, DOCSEARCH_TEMPERATURE=0.2, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code ce816dc, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
   "measured": [
+   {
+    "scope": "Mac, main150-inst4b-t0.2, code ce816dc, all 150 questions, Instruct think off, temperature 0.2",
+    "hand": "145 / 1 / 4",
+    "seconds": "Mac timing: see main150-inst4b-t0.2"
+   },
    {
     "scope": "Mac, main150-inst4b-v3, code 2e385c3, all 150 questions, Instruct think off",
     "hand": "144 / 4 / 2",
@@ -47,8 +52,8 @@
     "seconds": "Mac timing: see the pipeline trace page"
    }
   ],
-  "hand_score": "Instruct on the Mac, main150-inst4b-v3 at code 2e385c3: 144 / 4 / 2 on 150; code 7f5be00 is deployed and includes later Q068 and Q078 fixes. Earlier Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
-  "caveat": "150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
+  "hand_score": "Instruct on the Mac, main150-inst4b-t0.2 at code ce816dc: 145 / 1 / 4 on 150. Earlier main150-inst4b-v3: 144 / 4 / 2; Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
+  "caveat": "Temperature-run answers identical to the reference kept its grade; changed answers were graded blind and every grade flip reviewed by hand. Scores are within about ±2 answers of run-to-run noise. Earlier 150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
   "pipeline": [
    {
     "stage": "1 Page render",
@@ -152,7 +157,7 @@
     "stage": "15 LLM",
     "component": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
     "version": "4-bit via mlx_lm.server on Mac mini, think off",
-    "params": "HTTP sampling: temperature 0.7, top_p 0.8, top_k 20, min_p 0, presence_penalty 1.0; one retry after repetition cut with presence_penalty 1.5 and repetition_penalty 1.1",
+    "params": "HTTP sampling: DOCSEARCH_TEMPERATURE=0.2 deployed (think-off default 0.7), top_p 0.8, top_k 20, min_p 0, presence_penalty 1.0; one retry after repetition cut with presence_penalty 1.5 and repetition_penalty 1.1",
     "role": "Reader and answer writer"
    },
    {
@@ -179,10 +184,10 @@
   ]
  },
  "best": {
-  "run": "main150-inst4b-v3",
-  "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
-  "hand": "144 / 4 / 2 on 150",
-  "headline": "Best Mac 150-question result: Instruct 144 / 4 / 2 at 2e385c3; later fixes deployed at 7f5be00. Earlier retained 40: 33 / 1 / 6.",
+  "run": "main150-inst4b-t0.25",
+  "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.25",
+  "hand": "146 / 1 / 3 on 150",
+  "headline": "Best measured Mac 150-question result: Instruct 146 / 1 / 3 at temperature 0.25 and ce816dc, within run-to-run noise of the deployed 0.2 result (145 / 1 / 4). Earlier retained 40: 33 / 1 / 6.",
   "comparison": [
    {
     "config": "4B + fact rows, top-12",
@@ -206,7 +211,7 @@
     "where": "Mac mini M4 (default deployment machine), mlx_lm.server"
    }
   ],
-  "caveat": "Development-set overlap. The fresh pair is the cleaner test. Single reviewer. Quality was compared across machines (4B on the RTX 3060 benchmark workstation, 9B on the Mac mini default deployment machine); timings are not comparable.",
+  "caveat": "The best measured temperature score is within about ±2 answers of run-to-run noise; changed answers were graded blind and grade flips reviewed by hand. Earlier comparisons have development-set overlap and a single reviewer; the fresh pair is the cleaner test. Cross-machine timings are not comparable.",
   "pipeline": [
    {
     "stage": "1 Page render",
@@ -308,9 +313,9 @@
    },
    {
     "stage": "15 LLM",
-    "component": "Qwen/Qwen3-4B-Thinking-2507",
-    "version": "bf16 via transformers on CUDA (RTX 3060 benchmark workstation)",
-    "params": "thinking cap 7000 tokens; answer cap 1500; temperature 0.6; top_p 0.95; top_k 20; seed 0",
+    "component": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+    "version": "4-bit via mlx_lm.server on Mac mini, think off",
+    "params": "temperature 0.25; top_p 0.8; top_k 20; min_p 0; presence_penalty 1.0; seed 0; one retry after repetition cut",
     "role": "Reader and answer writer"
    },
    {
@@ -428,6 +433,74 @@
   }
  ],
  "experiments": [
+  {
+   "id": "instruct-temperature",
+   "title": "Instruct think-off temperature",
+   "date": "2026-12-02",
+   "status": "done",
+   "purpose": "Compare sampling temperatures and choose a web-service setting.",
+   "method": "DOCSEARCH_TEMPERATURE sets think-off sampling temperature (default 0.7; 9d2f5b8). Answers identical to the reference run retained its grade; changed answers were graded blind and every grade flip reviewed by hand. Each temperature was also asked the web pipe question ten times.",
+   "dataset": "150 questions and ten repetitions per temperature of 初沉至調整池連通管數量?及尺寸? on the web index.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Think off, facts on, verify and reread off; seed 0; one benchmark worker and decode/prompt concurrency 1 on :8097."],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "150-question runs ~17.2 s/question; see run wall times.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["150 questions", "0.7: 144 / 4 / 2; 0: 145 / 1 / 4; 0.1: 143 / 2 / 5; 0.15: 145 / 1 / 4; 0.2: 145 / 1 / 4; 0.25: 146 / 1 / 3."],
+     ["Web 0", "10 identical 3 支 (1×4\" + 2×6\") answers; each retried once after looping, ~62 s."],
+     ["Web 0.1", "10 answers of 3 支, 59–92 s."],
+     ["Web 0.15", "9 answers of 3 支, 1 NOT FOUND."],
+     ["Web 0.2", "10 answers of 3 支."],
+     ["Web 0.25", "6 answers of 3 支, 4 NOT FOUND."],
+     ["Web 0.3", "5 answers of 3 支, 3 NOT FOUND/unclear, 2 loops not cut."]
+    ]
+   },
+   "judgement": "Kept 0.2 for the web service by user choice. Scores are within run-to-run noise of about ±2 answers; the model rejects values it was handed and the failing questions move with temperature. Q035 and Q155 were wrong and Q133 partial in every run. The web 3 支 answer is partly right: 6\" 連通管 ×2 and a separate 4\" 通氣管.",
+   "caveats": ["Ten repetitions per temperature on one web question; 0.7 reference used a different commit."],
+   "artifacts": ["9d2f5b8", "ce816dc"]
+  },
+  {
+   "id": "trust-given-values-prompt",
+   "title": "Trust given values prompt",
+   "date": "2026-12-02",
+   "status": "done",
+   "purpose": "Reduce false NOT FOUND answers when the supplied evidence names a value.",
+   "method": "Prompt rule: NOT FOUND only when nothing names the item; fact rows are evidence even if their chunk id is absent from evidence chunks; answer differently worded printed values (H vs 有效水深, 容量 vs 容積, 實際 on the calculation sheet) with a note.",
+   "dataset": "150 questions and ten repetitions of 初沉至調整池連通管數量?及尺寸? on the web index.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Temperature 0.2, think off, facts on, verify and reread off; seed 0; one benchmark worker and decode/prompt concurrency 1 on :8097."],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "2401 s wall; web repetitions 8–32 s.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["150 questions", "143 / 2 / 5 versus 145 / 1 / 4 without the rule; fixed Q055 and Q117, broke Q038, Q132 and Q153; Q035 still NOT FOUND."],
+     ["Web pipe question", "10 NOT FOUND, no loops, 8–32 s."]
+    ]
+   },
+   "judgement": "Rejected and reverted in b0df8bb. Q038 took calculation-sheet depth instead of the plan's; Q132 rejected a fact row for its missing chunk id despite the rule; Q153 gave a size as 消防水池 capacity.",
+   "caveats": ["One 150-question run per prompt; differences are within sampling noise."],
+   "artifacts": ["7098eb1", "b3f13a2", "c3a84a1", "b0df8bb"]
+  },
+  {
+   "id": "loop-script-drift",
+   "title": "Repetition guard across script variants",
+   "date": "2026-12-02",
+   "status": "done",
+   "purpose": "Cut loops whose later copies switch between Traditional and Simplified characters.",
+   "method": "cut_repetition treats script variants such as 图 and 圖 as equal.",
+   "dataset": "Two temperature-0.3 web answers.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Think off."],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "Not recorded.",
+   "results": {"columns": ["measure", "result"], "rows": [["Before fix", "Two loops of ~1,660 characters were not cut."]]},
+   "judgement": "Kept.",
+   "caveats": ["Found on two web answers."],
+   "artifacts": ["ce816dc"]
+  },
   {
    "id": "instruct-loop-guard",
    "title": "Instruct repetition guard and prompt rules",
@@ -4193,6 +4266,17 @@
  ],
  "comparisons": [
   {
+   "id": "trust-given-values-prompt",
+   "title": "Should the prompt tell the reader to trust given values?",
+   "date": "2026-12-02",
+   "a_run": "main150-inst4b-t0.2",
+   "b_run": "main150-inst4b-trust-t0.2",
+   "differs": ["Baseline 145 / 1 / 4", "Trust-given-values prompt 143 / 2 / 5"],
+   "same": ["150 questions, M2, Instruct 4-bit, think off, temperature 0.2, seed 0, facts on, verify and reread off"],
+   "verdict": "Reject: fixed Q055 and Q117 but broke Q038, Q132 and Q153; Q035 still NOT FOUND. The ten web pipe answers became NOT FOUND.",
+   "verdict_kind": "reject"
+  },
+  {
    "id": "pipe-label-crops",
    "title": "Should pipe-label crops be re-read at higher scales?",
    "date": "2026-12-02",
@@ -4671,6 +4755,96 @@
   }
  ],
  "runs": [
+  {
+   "run": "main150-inst4b-t0",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0",
+   "experiment": "instruct-temperature",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code 9d2f5b8, temperature 0, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 145, "partial": 1, "wrong": 4, "source": "hand grading"}],
+   "notes": "Wall 2594 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-t0.1",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.1",
+   "experiment": "instruct-temperature",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code ce816dc, temperature 0.1, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 143, "partial": 2, "wrong": 5, "source": "hand grading"}],
+   "notes": "Wall 2586 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-t0.15",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.15",
+   "experiment": "instruct-temperature",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code ce816dc, temperature 0.15, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 145, "partial": 1, "wrong": 4, "source": "hand grading"}],
+   "notes": "Wall 2584 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.2",
+   "experiment": "instruct-temperature",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code ce816dc, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 145, "partial": 1, "wrong": 4, "source": "hand grading"}],
+   "notes": "Wall 2576 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-t0.25",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.25",
+   "experiment": "instruct-temperature",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code ce816dc, temperature 0.25, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 146, "partial": 1, "wrong": 3, "source": "hand grading"}],
+   "notes": "Wall 2594 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand. Within noise of the deployed 0.2 score.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-trust-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, trust given values, temperature 0.2",
+   "experiment": "trust-given-values-prompt",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code c3a84a1, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 143, "partial": 2, "wrong": 5, "source": "hand grading"}],
+   "notes": "Wall 2401 s. Unchanged answers kept reference grades; changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
   {
    "run": "main150-inst4b-v3",
    "label": "Qwen3-4B-Instruct-2507 4-bit, think off",
@@ -19375,6 +19549,21 @@
  "milestones": [
   {
    "date": "2026-12-02",
+   "commit": "dcab302",
+   "title": "Web display fixes deployed: standalone chunk-ids-used lines removed, NOT FOUND near-miss names cleaned and de-duplicated, plainer closing sentence on the direct 初沉池 answer, and cached uploads show Reused earlier processing instead of Processed in 0:00."
+  },
+  {
+   "date": "2026-12-02",
+   "commit": "ce816dc",
+   "title": "Mac :8010 deployed with DOCSEARCH_TEMPERATURE=0.2 and Cache-Control: no-cache for static files; browsers with previously cached scripts needed one hard reload. Web check: 消防泵浦 NOT FOUND 0:01, 初沉池 six volumes right 0:13, 連通管 3 支 1:13."
+  },
+  {
+   "date": "2026-12-02",
+   "commit": null,
+   "title": "Upload cache moved aside as _cache.bak-12021721 for a first-time-upload demo."
+  },
+  {
+   "date": "2026-12-02",
    "commit": "7f5be00",
    "title": "Mac :8010 deployed at 7f5be00; web LLM :8081 decode/prompt concurrency lowered from 4 to 2 after OOMs. Upload cache reused under the new key; index ready in 16 s. Five questions submitted at once, so later answers queued: 消防泵浦 NOT FOUND (11 s), 初沉池 six volumes right (21 s), Q068 0.24 kg/m3.d (72 s), Q078 15.26 m3/m2.d (82 s), 連通管 still not right (92 s)."
   },
@@ -19545,8 +19734,10 @@
   }
  ],
  "findings": [
+  "Temperature scores on 150 were within about ±2 answers of run-to-run noise; misses moved with temperature as the reader rejected handed values (height not effective depth, calculated not actual, or chunk id absent). Q035 and Q155 were wrong and Q133 partial in every run.",
+  "The 4B model does not reliably follow nuanced trust-given-values prompt rules: misses move rather than shrink; the prompt was rejected.",
   "main150-inst4b-v3 scored 144 / 4 / 2 on 150 at 2e385c3, versus 139 / 7 / 4 for main150-inst4b.",
-  "On the M4, concurrency 3 gave no throughput gain over 1 and caused Metal OOM with three ~7,000-token prompts.",
+  "On the M4, the benchmark LLM server crashed twice with Metal OOM when three ~7,000-token prompts ran at once; one request at a time was as fast (16.1 vs 16.7 s/question). Benchmarks now run one at a time; web LLM :8081 concurrency was lowered from 4 to 2.",
   "Mac reader budget: Instruct scored 139 / 7 / 4 on 150 and was about 4.5x faster than Thinking cap 7000 (136 / 2 / 12), but the code differed.",
   "Overnight benchmark OOM came from the idle :8081 LLM server holding 7.9 GB, including a 3.8 GB prompt cache not covered by the MLX cache limit.",
   "Two OCR workers reduced web upload from 870 to 769 s (about 12%) with identical text and boxes.",
@@ -19651,6 +19842,7 @@
  ],
  "open_items": [
   "連通管 and 通氣管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
+  "Q133: add 單相/三相 from the parsed row when the answer drops it. Q155: answer the per-use people-count check from the computed sum. Both are better fixed in code than in the prompt.",
   "The :8081 LLM server is not a launchd service and does not restart after reboot.",
   "The :8081 prompt cache grows unbounded while idle.",
   "Q111 remains a context gap; Q045 requires the reader to add its two retrieved components.",
