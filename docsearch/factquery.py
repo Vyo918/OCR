@@ -299,8 +299,12 @@ def _direct(rows, query):
     measured_text = '、'.join(f'({i})' for i in covered)
     uncovered = '、'.join(f'({i})' for i in labels if i not in covered)
     head = f'{query.family}共 {n + len(measured)} 槽，各槽有效容積：'
-    tail = (f'計算書 {n} 槽依計算書尺寸計算；{measured_text} 依平面圖實測尺寸計算；'
-            f'其餘標籤 {uncovered} 未另標示尺寸，即計算書 {n} 槽（逐槽對應圖面未標示）。')
+    parts = [f'計算書 {n} 槽依計算書尺寸']
+    if measured_text:
+        parts.append(f'{measured_text} 依平面圖實測尺寸')
+    if uncovered:
+        parts.append(f'{uncovered} 在平面圖上未標尺寸，以計算書 {n} 槽的尺寸為準')
+    tail = '；'.join(parts) + '。'
     return '\n'.join([head, *lines, tail])
 
 

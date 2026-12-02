@@ -519,7 +519,7 @@ def create_app(workspace: Path | None = None, process_args=None, allowed_hosts=N
             record['progress_path'] = progress_path
             job = {'id': cid, 'kind': 'collection', 'root': root, 'progress_path': progress_path, 'log_path': root / 'job.log', 'payload': {'files': paths},
                    'start': lambda: record.update(status='running', stage='prepare', started=clock()),
-                   'finish': lambda _: record.update(status='ready', stage='ready', finished=clock()),
+                   'finish': lambda data: record.update(status='ready', stage='ready', finished=clock(), reused=bool(data.get('reused', False))),
                    'fail': lambda category, diagnostic: record.update(_failure(category, diagnostic), stage='failed', finished=clock())}
             with state.lock:
                 info['collections'][cid] = collection
@@ -585,7 +585,8 @@ def create_app(workspace: Path | None = None, process_args=None, allowed_hosts=N
                 page = re.search(r'-p(\d+)$', value['doc'])
                 value['doc'] = f'{source}, page {page.group(1)}' if page else source
                 return value
-            result = {k: data[k] for k in ('answer', 'queries')} | {
+            from .answerfmt import strip_chunk_id_lines
+            result = {'answer': strip_chunk_id_lines(data['answer']), 'queries': data['queries']} | {
                 'evidence': [display_doc(item) for item in data['evidence']], 'images': images}
             if 'facts' in data:
                 result['facts'] = [display_doc(item) for item in data['facts']]

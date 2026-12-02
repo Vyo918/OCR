@@ -30,6 +30,13 @@ SPLIT_CHUNKS = [chunk(0, "消防水池", "洪放流泵")]
 
 
 class CheckTests(unittest.TestCase):
+    def test_nearest_cleans_duplicates_and_keeps_first_evidence(self):
+        chunks = [chunk(0, "消防蓄水池", "消防水池——消防水池—X"),
+                  chunk(1, "消防水池", "消防水池──消防水池_A", "X—消防水池—X")]
+        nearest = absent._nearest("消防", chunks)
+        self.assertEqual([(name, c["id"]) for name, c in nearest],
+                         [("消防蓄水池", "D#0"), ("消防水池", "D#0")])
+
     def test_absent_equipment_is_reported_with_nearest_lines(self):
         hit = absent.check("消防泵浦幾HP?", CHUNKS)
         self.assertEqual(hit["term"], "消防泵浦")

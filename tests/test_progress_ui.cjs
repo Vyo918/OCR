@@ -63,6 +63,11 @@ for (const [kind, finished] of [["collection", "Processed in 1:35"], ["question"
   assert.equal(m.pending(), false);
   m.stop(); m.stop();
 }
+const reused = meter("collection");
+reused.start(); reused.finish({ status: "ready", reused: true, run_seconds: 0 });
+assert.equal(reused.statusNode.textContent, "Reused earlier processing");
+reused.finish({ status: "ready", reused: true, total_seconds: 16, run_seconds: 0 });
+assert.equal(reused.statusNode.textContent, "Reused earlier processing (0:16)");
 const failed = meter("collection");
 failed.start(); failed.finish({ status: "failed", run_seconds: 12 });
 assert.equal(failed.statusNode.textContent, "Stopped after 0:12");

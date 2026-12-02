@@ -81,7 +81,9 @@ function createMeter({ kind, statusNode, barNode, noteNode, clockNode, now = () 
     stop();
     const seconds = Number.isFinite(job.run_seconds) ? job.run_seconds : elapsed + Math.max(0, now() - anchor) / 1000;
     statusNode.textContent = job.status === "failed" ? `Stopped after ${formatDuration(seconds)}`
-      : `${kind === "collection" ? "Processed in" : "Answered in"} ${formatDuration(seconds)}`;
+      : kind === "collection" && job.reused
+        ? `Reused earlier processing${Number.isFinite(job.total_seconds) ? ` (${formatDuration(job.total_seconds)})` : ""}`
+        : `${kind === "collection" ? "Processed in" : "Answered in"} ${formatDuration(seconds)}`;
     if (job.status === "ready") {
       barNode.classList.remove("indeterminate"); barNode.setAttribute("aria-valuenow", "100");
       barNode.setAttribute("aria-valuetext", "100%"); barNode.style.setProperty("--progress", "100%");

@@ -8,6 +8,21 @@ from docsearch.search import Engine
 
 
 class AnswerFormatTests(unittest.TestCase):
+    def test_web_chunk_id_lines_are_removed_without_touching_prose(self):
+        labels = [
+            "chunk ids used: 00#728, 00#748",
+            "Chunk ids used: raft#171, sys#389",
+            "使用 chunk ids: [F066], [F062]",
+            "相關 chunk ids: sys#137",
+            "使用之 chunk id：raft#685, raft#590",
+            "chunk ids: sys#227",
+        ]
+        for label in labels:
+            with self.subTest(label=label):
+                self.assertEqual(answerfmt.strip_chunk_id_lines(f"答案見 sys#227。\n{label}"), "答案見 sys#227。")
+        for line in ("chunk ids: sys#227 (其他說明)", "引用 chunk ids: sys#227 是依據。", "chunk ids: unknown"):
+            self.assertEqual(answerfmt.strip_chunk_id_lines(line), line)
+
     def test_phase_from_matching_row(self):
         self.assertEqual(answerfmt.normalize("設備為 380v 50hz。", "電源規格？", ["電源 3 380V 50HZ"]),
                          "設備為 三相 380V 50Hz。")

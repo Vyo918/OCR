@@ -16,6 +16,19 @@ _QTY = re.compile(rf"(?<![\w.])({_NUMBER})[ \t]*({_UNIT_TEXT})(?!\w)")
 _BOUND = re.compile(rf"([<>≦≤≧≥])[ \t]*({_NUMBER})(?!\d|\.\d)(?:[ \t]*({_UNIT_TEXT})(?!\w))?")
 _COMPARATOR = re.compile(r"小於|大於|超過|低於|高於|以下|以上|[<>≦≧≤≥]")
 _LIMIT_WORD = {"<": "小於", "≦": "不大於", "≤": "不大於", ">": "大於", "≧": "不小於", "≥": "不小於"}
+_CHUNK_LINE = re.compile(
+    r"\s*(?:(?:使用之?|相關)\s*)?chunk\s+ids?(?:\s+used)?\s*[:：]\s*"
+    r"[\s,，、;；\[\]()（）]*(?:[A-Za-z0-9_.-]+#\d+|\[F\d+\])"
+    r"(?:[\s,，、;；\[\]()（）]+(?:[A-Za-z0-9_.-]+#\d+|\[F\d+\]))*"
+    r"[\s,，、;；\[\]()（）]*", re.IGNORECASE)
+
+
+def strip_chunk_id_lines(answer: str) -> str:
+    """Remove standalone chunk-ID lists for display, preserving inline citations."""
+    lines = answer.splitlines(keepends=True)
+    kept = [line for line in lines if not _CHUNK_LINE.fullmatch(line)]
+    return ''.join(kept).rstrip('\r\n') if len(kept) != len(lines) else answer
+
 
 
 def normalize(answer: str, question: str, contexts: list[str]) -> str:

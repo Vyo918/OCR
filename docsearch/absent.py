@@ -111,7 +111,11 @@ def _nearest(head: str, chunks: list[dict]) -> list[tuple[str, dict]]:
     scored.sort(key=lambda t: -t[0])   # stable: ties keep index order
     out: dict[str, dict] = {}
     for _, text, c in scored:
-        out.setdefault(text, c)
+        text = re.sub(r"^[\s—─_.,，、:：;；\-]*(?:[A-Za-z][\s—─_-]+)?", "", text)
+        text = re.sub(r"(?:[\s—─_-]+[A-Za-z])?[\s—─_.,，、:：;；\-]*$", "", text)
+        text = re.sub(r"^(.+?)[—─_-]+\1$", r"\1", text)
+        if text:
+            out.setdefault(text, c)
         if len(out) == 3:
             break
     return list(out.items())

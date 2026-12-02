@@ -70,9 +70,9 @@ const flush = async () => { for (let i = 0; i < 8; i++) await new Promise((resol
   assert.equal(elements.get("file-list").children.length, 1);
   assert.match(elements.get("upload-status").textContent, /1 file/);
 
-  responses.push(response({ id: "c2", status: "ready" }));
+  responses.push(response({ id: "c2", status: "ready", reused: true, run_seconds: 0 }));
   await elements.get("upload-button").listeners.click[0]({ target: elements.get("upload-button") });
-  assert.match(elements.get("upload-status").textContent, /Processed in/);
+  assert.equal(elements.get("upload-status").textContent, "Reused earlier processing");
   assert.equal(elements.get("collection-state").textContent, "Ready to ask");
   assert.equal(elements.get("qa-panel").attributes["aria-disabled"], "false");
   assert.equal(elements.get("question").disabled, false);
