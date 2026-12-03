@@ -86,6 +86,15 @@ class CalcRows(unittest.TestCase):
                             and r['extra']['consistent'] for r in result))
         self.assertTrue(any(r['entity'] == '初沉池' and r['attr'] == 'retention_time'
                             and r['value'] == 13.1 and r['unit'] == 'hr' for r in result))
+        from docsearch import factquery
+        for i, item in enumerate(result, 1):
+            item['id'] = f'F{i:03}'
+        context = factquery.context('初沉池的實際停留時間是多少？', result)
+        self.assertEqual(context['rows'][0]['value'], 13.1)
+        self.assertEqual(context['rows'][0]['label'], '實際停留時間')
+        self.assertIn('實際停留時間 = 13.1 hr', context['text'])
+        design = next(r for r in result if r['label'] == '設計水力停留時間')
+        self.assertEqual(design['value'], 12)
 
     def test_required_volumes_and_calculation_units(self):
         from docsearch.facts_calc import rows

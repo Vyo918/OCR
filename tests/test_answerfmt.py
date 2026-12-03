@@ -113,6 +113,13 @@ class AnswerFormatTests(unittest.TestCase):
         self.assertEqual(answerfmt.normalize("220V、60Hz", "電源規格？", []), "220V、60Hz")
         self.assertEqual(answerfmt.normalize("220V、60Hz", "電源規格？", ["電源 1 380V 60HZ"]), "220V、60Hz")
 
+    def test_matching_phase_with_repeated_rating_and_other_voltage(self):
+        answer = "電源為 220V, 60Hz。\n證據：電源 220V 60Hz"
+        contexts = ['電源 3 380V 60HZ', '交替運轉 電源 1 220V 60HZ 口徑 2"']
+        self.assertEqual(answerfmt.normalize(answer, "電源規格？", contexts),
+                         "電源為 單相 220V, 60Hz。\n證據：電源 220V 60Hz")
+        self.assertEqual(answerfmt.normalize(answer, "電源規格？", contexts + ['電源 3 220V 60HZ']), answer)
+
     def test_quantity_digits_are_not_stripped(self):
         self.assertEqual(answerfmt.normalize("1 台 220V 60Hz", "電源規格？", ["電源\n1 220V 60HZ"]), "1 台 單相 220V 60Hz")
         self.assertEqual(answerfmt.normalize("2 台 220V 60Hz", "電源規格？", ["電源\n1 220V 60HZ"]), "2 台 單相 220V 60Hz")

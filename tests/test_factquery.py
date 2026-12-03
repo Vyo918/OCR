@@ -84,6 +84,23 @@ class FactQueryTests(unittest.TestCase):
         self.assertIn('1600', '\n'.join(result['computed']))
         self.assertIn('1552', '\n'.join(result['computed']))
 
+    def test_person_sum_check_direct_and_unrelated_question(self):
+        rows = [row(1, '商店', 'persons', 20, unit='person'),
+                row(2, '辦公室', 'persons', 30, unit='person'),
+                row(3, '', 'persons', 49, unit='person')]
+        question = '各用途人數相加是否等於表列總人數？'
+        direct = factquery.context(question, rows)['direct']
+        self.assertIn('不一致', direct)
+        self.assertIn('20+30 = 50', direct)
+        self.assertIn('49', direct)
+        for ident in ('F001', 'F002', 'F003'):
+            self.assertIn(ident, direct)
+        rows[2]['value'] = 50
+        direct = factquery.context(question, rows)['direct']
+        self.assertIn('一致', direct)
+        self.assertNotIn('不一致', direct)
+        self.assertIsNone(factquery.context('表列總人數是多少？', rows)['direct'])
+
     def test_soft_qualifier(self):
         rows = [row(1, '接觸曝氣池細氣泡散氣盤', 'qty', 76, 'legend', '接觸曝氣池', unit='count')]
         self.assertEqual(factquery.context('接觸曝氣池所配置的總粗氣泡散氣盤數量是多少？', rows)['rows'][0]['value'], 76)

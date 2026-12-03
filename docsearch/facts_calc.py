@@ -177,6 +177,9 @@ def rows(sheet):
             attr = 'design_flow' if '設計' in label else 'sewage_flow'
         if '使用人數' in label:
             attr = 'persons'
+        if (attr == 'retention_time' and '設' not in label and '實際' not in label
+                and re.search(r'\d[\d,.]*\s*[÷/]\s*\d[\d,.]*.*=', valtext)):
+            label = '實際' + label
         add(attr, label, q, lines)
         if attr == 'effective_volume' and volumes:
             total = sum(volumes)

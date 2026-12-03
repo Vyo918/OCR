@@ -308,6 +308,20 @@ def _direct(rows, query):
     return '\n'.join([head, *lines, tail])
 
 
+def _sum_direct(query, computed):
+    if not (re.search(r'相加|加总|合计|总计|总和', query.text)
+            and re.search(r'一致|相符|符合|相同|吻合|等于|是否相等', query.text)):
+        return None
+    pattern = re.compile(r'^\w+ (?:persons|qty): ([\d.+]+) = ([\d.]+) \((F\d+(?:, F\d+)*)\); printed ([\d.]+) \((F\d+)\)$')
+    matches = [m for line in computed if (m := pattern.fullmatch(line))]
+    if len(matches) != 1:
+        return None
+    expr, total, ids, printed, printed_id = matches[0].groups()
+    verdict = '一致' if float(total) == float(printed) else '不一致'
+    citations = ' '.join(f'[{ident}]' for ident in ids.split(', '))
+    return f'{verdict}：逐項相加 {expr} = {total} {citations}；表列總數 {printed} [{printed_id}]。'
+
+
 def compute(rows, query, all_rows=None):
     lines = []
     if query.intent == 'count' and query.family and not query.equipment and not query.pipe:
@@ -421,4 +435,5 @@ def context(question, rows):
     if computed:
         lines.append('Computed by code from these rows (exact):')
         lines.extend('- ' + line for line in computed)
-    return {'rows': shown, 'computed': computed, 'text': '\n'.join(lines), 'direct': _direct(selected, query)}
+    return {'rows': shown, 'computed': computed, 'text': '\n'.join(lines),
+            'direct': _sum_direct(query, computed) or _direct(selected, query)}

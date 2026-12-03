@@ -50,7 +50,7 @@ def normalize(answer: str, question: str, contexts: list[str]) -> str:
 
 def _rating_phase(formatted: str, contexts: list[str]) -> str:
     ratings = list(_RATING.finditer(formatted))
-    if len(ratings) != 1:
+    if not ratings or len({m.groups() for m in ratings}) != 1:
         return formatted
     rating = ratings[0]
     phases = {row.group(1).replace("單相", "1").replace("三相", "3") for text in contexts for row in _ROW.finditer(text)
