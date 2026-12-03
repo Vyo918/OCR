@@ -3,14 +3,19 @@
 "as_of": "2026-12-03",
  "project": "OCR + QA system for two scanned Taiwanese MEP drawings",
  "default": {
-  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, temperature 0.2, on the Mac web service; hybrid OCR and fact rows on, code b86fa24, including code-made sum-check answers.",
+  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, temperature 0.2, on the Mac web service; hybrid OCR and fact rows on, code 4b01b8a, including direct single-value and sum-check answers.",
   "llm": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "ocr": "hybrid PP-OCRv6-m-u20 + HunyuanOCR on unsure tiles",
   "top_k": 12,
   "seed": 0,
   "facts": true,
-  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, DOCSEARCH_TEMPERATURE=0.2, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code b86fa24, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
+  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, DOCSEARCH_TEMPERATURE=0.2, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code 4b01b8a, direct single-value answers on, 12 chunks, compaction off, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
   "measured": [
+   {
+    "scope": "Mac, main150-inst4b-direct-t0.2, code 55818f7, all 150 questions, Instruct think off, temperature 0.2",
+    "hand": "146 / 2 / 2",
+    "seconds": "Mac timing: see main150-inst4b-direct-t0.2"
+   },
    {
     "scope": "Mac, main150-inst4b-fix-t0.2, code b86fa24, all 150 questions, Instruct think off, temperature 0.2",
     "hand": "143 / 3 / 4",
@@ -57,7 +62,7 @@
     "seconds": "Mac timing: see the pipeline trace page"
    }
   ],
-  "hand_score": "Instruct on the Mac, main150-inst4b-t0.2 at code ce816dc: 145 / 1 / 4 on 150. At b86fa24, main150-inst4b-fix-t0.2: 143 / 3 / 4, within run-to-run noise. Earlier main150-inst4b-v3: 144 / 4 / 2; Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
+  "hand_score": "Instruct on the Mac, main150-inst4b-direct-t0.2 at code 55818f7: 146 / 2 / 2 on 150; deployed at 4b01b8a. At b86fa24, main150-inst4b-fix-t0.2: 143 / 3 / 4. Earlier main150-inst4b-t0.2: 145 / 1 / 4; main150-inst4b-v3: 144 / 4 / 2; Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
   "caveat": "Temperature-run answers identical to the reference kept its grade; changed answers were graded blind and every grade flip reviewed by hand. Scores are within about ±2 answers of run-to-run noise. Earlier 150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
   "pipeline": [
    {
@@ -189,10 +194,10 @@
   ]
  },
  "best": {
-  "run": "main150-inst4b-t0.25",
-  "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0.25",
-  "hand": "146 / 1 / 3 on 150",
-  "headline": "Best measured Mac 150-question result: Instruct 146 / 1 / 3 at temperature 0.25 and ce816dc, within run-to-run noise of the deployed 0.2 result (145 / 1 / 4). Earlier retained 40: 33 / 1 / 6.",
+  "run": "main150-inst4b-direct-t0.2",
+  "label": "Qwen3-4B-Instruct-2507 4-bit, think off, direct single-value answers, temperature 0.2",
+  "hand": "146 / 2 / 2 on 150",
+  "headline": "Best measured Mac 150-question result: direct single-value answers at 55818f7 scored 146 / 2 / 2; main150-inst4b-t0.25 also scored 146 correct (146 / 1 / 3). Earlier retained 40: 33 / 1 / 6.",
   "comparison": [
    {
     "config": "4B + fact rows, top-12",
@@ -438,6 +443,78 @@
   }
  ],
  "experiments": [
+  {
+   "id": "direct-single-lookups",
+   "title": "Direct single-value lookups",
+   "date": "2026-12-03",
+   "status": "done",
+   "purpose": "Answer unambiguous single-value lookups directly from fact rows.",
+   "method": "For one named item and one attribute (HP, 電源, 口徑, flow, head, retention time, volume, depth, design size or design flow), code answers when fact rows agree on one printed value. Several items, disagreeing rows, an 實際/設計 qualifier absent from the row, source mismatch, counts, sums, comparisons and pipes fall back to the LLM.",
+   "dataset": "150 questions and an offline check on the benchmark index.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Temperature 0.2, think off, facts on, verify and reread off; seed 0; one benchmark worker and LLM on :8097."],
+   "environment": "M2 Mac mini.",
+   "duration": "2327 s wall, 15.5 s/question; 24 answers under 5 s.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["Offline check", "21 of 150 answered by code; all 21 correct."],
+     ["150 questions", "146 / 2 / 2 versus 143 / 3 / 4 in 2550 s for main150-inst4b-fix-t0.2."],
+     ["Changed outcomes", "Q139 right from code in 1.9 s; Q026, Q037 and Q099 returned to right and Q038 became wrong again, consistent with sampling variance. Q044 wrong; Q034 and Q133 partial."]
+    ]
+   },
+   "judgement": "Kept and deployed; best Mac result so far by correct count, tied with main150-inst4b-t0.25.",
+   "caveats": ["Single-run score differences are subject to sampling variance; Q133 still needs web-upload confirmation."],
+   "artifacts": ["c21a26f", "55818f7"]
+  },
+  {
+   "id": "speed-profile",
+   "title": "Mac answer speed profile",
+   "date": "2026-12-03",
+   "status": "done",
+   "purpose": "Measure the sources of per-question latency.",
+   "method": "Profiled 15 questions with top 12, invoking retrieval and generation directly, including questions normally bypassed by guards; no accuracy evaluation.",
+   "dataset": "15 selected benchmark questions.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Temperature 0.2, think off, facts on, verify and reread off; seed 0; one worker and LLM on :8097."],
+   "environment": "M2 Mac mini.",
+   "duration": "Mean measured pipeline total 17.3 s/question.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["Retrieval", "Hybrid retrieval ~0.14 s; rerank, anchor and evidence assembly ~2.2 s."],
+     ["LLM", "Time to first content ~10 s; mean prompt 4,415 tokens, ~1,000–1,300 cached, effective prefill ~340 tokens/s. Decode ~5 s, ~30 tokens/s and ~150 output tokens."],
+     ["Exact repeat", "An identical repeated prompt reduced time to first content from 12.6 s to 0.2 s."]
+    ]
+   },
+   "judgement": "Uncached prompt prefill dominates; streaming would only hide the ~5 s decode.",
+   "caveats": ["Small, non-random sample; time to first content includes overhead, not pure prefill. Exact-repeat cache results do not establish cache hits across different questions."],
+   "artifacts": []
+  },
+  {
+   "id": "compact-prompt-top8",
+   "title": "Compact prompt and top eight chunks",
+   "date": "2026-12-03",
+   "status": "done",
+   "purpose": "Reduce prompt prefill time without losing answer quality.",
+   "method": "DOCSEARCH_COMPACT=1 prints lines repeated across evidence chunks once and shortens fact-row printed text already shown; combined with DOCSEARCH_TOP=8. Compaction was introduced in 5a2c748 and made opt-in in 4b01b8a.",
+   "dataset": "150 questions and an offline prompt-size check.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Temperature 0.2, think off, facts on, verify and reread off; seed 0; one benchmark worker and LLM on :8097."],
+   "environment": "M2 Mac mini.",
+   "duration": "1847 s and 1779 s wall, 12.3 and 11.8 s/question.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["Offline compaction", "Mean user message 5,331 to 4,952 characters, about 1 s prefill."],
+     ["150 questions", "First run 144 / 2 / 4; repeat 143 / 1 / 6; direct top-12 baseline 146 / 2 / 2."],
+     ["Evidence loss", "Q049 and Q002 were right in all ten earlier top-12 runs and missed in both top-8 runs; the chunk with the required value falls outside the top 8."]
+    ]
+   },
+   "judgement": "Rejected top 8; kept 12 chunks. Compaction remains available but off by default.",
+   "caveats": ["Compaction and top 8 were tested together, so their separate accuracy effects are not established."],
+   "artifacts": ["5a2c748", "4b01b8a"]
+  },
   {
    "id": "repeat-miss-code-fixes",
    "title": "Code fixes for repeated misses",
@@ -4296,6 +4373,17 @@
  ],
  "comparisons": [
   {
+   "id": "compact-prompt-top8",
+   "title": "Should compact prompts use eight evidence chunks?",
+   "date": "2026-12-03",
+   "a_run": "main150-inst4b-direct-t0.2",
+   "b_run": "main150-inst4b-c8-t0.2",
+   "differs": ["Top 12, compaction off: 146 / 2 / 2, 15.5 s/question", "Top 8, compaction on: 144 / 2 / 4, 12.3 s/question; repeat 143 / 1 / 6, 11.8 s/question"],
+   "same": ["150 questions, M2 Mac mini, Instruct 4-bit, think off, temperature 0.2, seed 0, facts on, verify and reread off, one worker, LLM :8097"],
+   "verdict": "Reject: about 3.5 s/question faster but Q049 and Q002 missed in both top-8 runs when their required-value chunks fell out; both were right in ten earlier top-12 runs. Retain 12 chunks and leave compaction off by default.",
+   "verdict_kind": "reject"
+  },
+  {
    "id": "trust-given-values-prompt",
    "title": "Should the prompt tell the reader to trust given values?",
    "date": "2026-12-02",
@@ -4785,6 +4873,51 @@
   }
  ],
  "runs": [
+  {
+   "run": "main150-inst4b-direct-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, direct single-value lookups, temperature 0.2",
+   "experiment": "direct-single-lookups",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code 55818f7, top 12, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, LLM :8097",
+   "hand": [{"scope": "all 150", "correct": 146, "partial": 2, "wrong": 2, "source": "hand grading"}],
+   "notes": "Wall 2327 s, 15.5 s/question; 24 answers under 5 s. Q139 answered correctly by code in 1.9 s.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-c8-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, compact prompt, top 8, temperature 0.2",
+   "experiment": "compact-prompt-top8",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "DOCSEARCH_COMPACT=1, DOCSEARCH_TOP=8, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, LLM :8097",
+   "hand": [{"scope": "all 150", "correct": 144, "partial": 2, "wrong": 4, "source": "hand grading"}],
+   "notes": "Wall 1847 s, 12.3 s/question.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
+  {
+   "run": "main150-inst4b-c8b-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, compact prompt, top 8 repeat, temperature 0.2",
+   "experiment": "compact-prompt-top8",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "DOCSEARCH_COMPACT=1, DOCSEARCH_TOP=8, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, LLM :8097",
+   "hand": [{"scope": "all 150", "correct": 143, "partial": 1, "wrong": 6, "source": "hand grading"}],
+   "notes": "Wall 1779 s, 11.8 s/question.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
   {
    "run": "main150-inst4b-fix-t0.2",
    "label": "Qwen3-4B-Instruct-2507 4-bit, think off, code fixes, temperature 0.2",
@@ -19594,6 +19727,11 @@
  "milestones": [
   {
    "date": "2026-12-03",
+   "commit": "4b01b8a",
+   "title": "Mac :8010 deployed with direct single-value answers on, 12 chunks, compaction off and temperature 0.2; restart ended open sessions and the upload cache remained empty for a first-time-upload demo."
+  },
+  {
+   "date": "2026-12-03",
    "commit": "b86fa24",
    "title": "Mac :8010 deployed at b86fa24 with temperature 0.2 kept; restart ended open sessions and the upload cache remained cleared for a first-time-upload demo."
   },
@@ -19789,6 +19927,8 @@
   }
  ],
  "findings": [
+  "Eight chunks with compaction save about 3.5 s/question versus 12 chunks but can lose evidence needed for required-value questions: Q049 and Q002 missed in both top-8 runs after ten earlier top-12 successes. Keep 12 chunks.",
+  "On a 15-question Mac profile, uncached prompt prefill dominated latency; an identical prompt repeat cut time to first content from 12.6 s to 0.2 s, but reuse across different questions was not measured.",
   "Single 150-question runs at temperature 0.2 vary by about ±2 correct even with identical inputs, so one run cannot demonstrate a fix worth +2; the targeted questions are the evidence. Q035 and Q155 were wrong and Q133 partial in all seven earlier 150 runs; Q035 and Q155 were right after the code fixes, while Q133 remained partial on benchmark OCR without a phase digit.",
   "The 4B model does not reliably follow nuanced trust-given-values prompt rules: misses move rather than shrink; the prompt was rejected.",
   "main150-inst4b-v3 scored 144 / 4 / 2 on 150 at 2e385c3, versus 139 / 7 / 4 for main150-inst4b.",
@@ -19896,6 +20036,8 @@
   "The 3060 machine's Hugging Face cache was deleted on 2026-11-23; 3060 runs need re-downloads."
  ],
  "open_items": [
+  "Q044 initial tank count from calculation and plan is still answered 3 by the LLM in every run.",
+  "A middle retrieval setting of 10 chunks remains untested.",
   "連通管 and 通氣管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
   "Confirm Q133 單相 on a web upload; the code fix was checked offline against web upload OCR.",
   "Frequent flippers Q026, Q034, Q037, Q044, Q099 and Q139 vary despite identical evidence ids and fact rows.",
