@@ -324,7 +324,7 @@ class Engine:
             ev = [c for d in self.docs for c in self.chunks if c["doc"] == d and c["kind"] in ("block", "section")]
         elif mode != "chunks":
             raise ValueError(f"DOCSEARCH_CONTEXT must be 'chunks' or 'sheet', not {mode!r}")
-        if os.environ.get("DOCSEARCH_COMPACT", "1") == "0":
+        if os.environ.get("DOCSEARCH_COMPACT", "0") != "1":
             return "\n\n".join(f"<chunk id=\"{c['id']}\" kind=\"{c['kind']}\">\n{c['text']}\n</chunk>" for c in ev)
         seen = {}
         blocks = []
@@ -392,7 +392,7 @@ class Engine:
         user = f"Document outline:\n{outline}\n\nEvidence chunks:\n{evidence}{block}\n\nQuestion: {question}"
         if fx:
             fact_text = fx['text']
-            if os.environ.get("DOCSEARCH_COMPACT", "1") != "0":
+            if os.environ.get("DOCSEARCH_COMPACT", "0") == "1":
                 evidence_lines = set(evidence.splitlines())
                 printed = {r['id']: r.get('text', '') for r in fx['rows']}
                 lines = fact_text.split('\n')
