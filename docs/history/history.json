@@ -1,16 +1,21 @@
 {
  "schema_version": 1,
-"as_of": "2026-12-02",
+"as_of": "2026-12-03",
  "project": "OCR + QA system for two scanned Taiwanese MEP drawings",
  "default": {
-  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, temperature 0.2, on the Mac web service; hybrid OCR and fact rows on, code ce816dc.",
+  "headline": "Qwen3-4B-Instruct-2507 4-bit (MLX), think off, temperature 0.2, on the Mac web service; hybrid OCR and fact rows on, code b86fa24, including code-made sum-check answers.",
   "llm": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "ocr": "hybrid PP-OCRv6-m-u20 + HunyuanOCR on unsure tiles",
   "top_k": 12,
   "seed": 0,
   "facts": true,
-  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, DOCSEARCH_TEMPERATURE=0.2, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code ce816dc, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
+  "runtime": "Mac mini M4 24 GB: Qwen3-4B-Instruct-2507 4-bit via mlx_lm.server, think off, DOCSEARCH_TEMPERATURE=0.2, 3 web workers, embedder and reranker on MPS, served by com.docsearch.web on :8010; code b86fa24, DOCSEARCH_VLM_WORKERS=2; :8081 decode/prompt concurrency 2 after Metal OOMs.",
   "measured": [
+   {
+    "scope": "Mac, main150-inst4b-fix-t0.2, code b86fa24, all 150 questions, Instruct think off, temperature 0.2",
+    "hand": "143 / 3 / 4",
+    "seconds": "Mac timing: see main150-inst4b-fix-t0.2; within run-to-run noise of main150-inst4b-t0.2"
+   },
    {
     "scope": "Mac, main150-inst4b-t0.2, code ce816dc, all 150 questions, Instruct think off, temperature 0.2",
     "hand": "145 / 1 / 4",
@@ -52,7 +57,7 @@
     "seconds": "Mac timing: see the pipeline trace page"
    }
   ],
-  "hand_score": "Instruct on the Mac, main150-inst4b-t0.2 at code ce816dc: 145 / 1 / 4 on 150. Earlier main150-inst4b-v3: 144 / 4 / 2; Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
+  "hand_score": "Instruct on the Mac, main150-inst4b-t0.2 at code ce816dc: 145 / 1 / 4 on 150. At b86fa24, main150-inst4b-fix-t0.2: 143 / 3 / 4, within run-to-run noise. Earlier main150-inst4b-v3: 144 / 4 / 2; Instruct f57bdb5: 139 / 7 / 4; Thinking: 128 / 7 / 11 on 146 correct-context questions, 131 / 7 / 12 on all 150; fresh 34 / 0 / 5 on 39; retained 40: 33 / 1 / 6.",
   "caveat": "Temperature-run answers identical to the reference kept its grade; changed answers were graded blind and every grade flip reviewed by hand. Scores are within about ±2 answers of run-to-run noise. Earlier 150-question grades come from blind LLM sub-agent graders with main-agent review of 41 answers; earlier sets had one reviewer, development-set overlap and small samples (39 and 40 questions).",
   "pipeline": [
    {
@@ -433,6 +438,31 @@
   }
  ],
  "experiments": [
+  {
+   "id": "repeat-miss-code-fixes",
+   "title": "Code fixes for repeated misses",
+   "date": "2026-12-03",
+   "status": "done",
+   "purpose": "Fix repeated misses in code instead of adding prompt rules.",
+   "method": "Q133: answer formatting keeps only context power rows matching the answer's voltage and frequency and adds 單相/三相 to every repeated rating; previously mixed 3φ 380V and 1φ 220V rows or repeated ratings defeated it. Q155: like the 初沉池 tank-count direct answer, code answers sum checks from the computed sum with 一致/不一致 and fact ids rather than copying the printed total. Q035: label a calc-sheet volume ÷ flow residence-time fact 實際停留時間, consistent with the other tanks' C.實際停留時間 sections; design targets such as 設計水力停留時間=12hr stay unchanged.",
+   "dataset": "150 questions, plus an offline check of the web upload OCR for Q133.",
+   "models": ["qwen3-4b-instruct-mlx"],
+   "configuration": ["Temperature 0.2, think off, facts on, verify and reread off; seed 0; one benchmark worker and decode/prompt concurrency 1 on :8097."],
+   "environment": "M2: Apple M4 Mac mini, 24 GB.",
+   "duration": "2550 s wall.",
+   "results": {
+    "columns": ["measure", "result"],
+    "rows": [
+     ["150 questions", "143 / 3 / 4 versus 145 / 1 / 4 at ce816dc; 150 rows, 0 errors. Q035 and Q155 were right after being wrong in all seven earlier 150 runs; Q055 and Q117 were also right."],
+     ["Q155", "The itemised sum is 1,600 versus the printed 1,552; the model had copied 1,552 as the sum."],
+     ["Q133", "Still partial: benchmark index OCR reads 電源 220V 60HZ with no phase digit; web upload OCR reads 電源 1 220V, where the fix adds 單相 in an offline check."],
+     ["New misses", "Q026, Q034 (partial), Q037, Q044, Q099 (partial) and Q139 had identical evidence ids and fact rows to the previous run; sampling variance at 0.2, not the code change."]
+    ]
+   },
+   "judgement": "Kept and deployed at b86fa24. The targeted questions, not the net score of one noisy run, are evidence of the fixes.",
+   "caveats": ["Unchanged answers kept their grades; 70 changed answers were graded blind and every grade flip reviewed by hand.", "Q133 still needs confirmation on a web upload."],
+   "artifacts": ["18035ce", "b86fa24"]
+  },
   {
    "id": "instruct-temperature",
    "title": "Instruct think-off temperature",
@@ -4755,6 +4785,21 @@
   }
  ],
  "runs": [
+  {
+   "run": "main150-inst4b-fix-t0.2",
+   "label": "Qwen3-4B-Instruct-2507 4-bit, think off, code fixes, temperature 0.2",
+   "experiment": "repeat-miss-code-fixes",
+   "model": "qwen3-4b-instruct-mlx",
+   "machine": "M2",
+   "dataset": "bench155",
+   "status": "done",
+   "config": "code b86fa24, temperature 0.2, think off, facts on, verify and reread off, seed 0, 1 worker, :8097 decode/prompt concurrency 1",
+   "hand": [{"scope": "all 150", "correct": 143, "partial": 3, "wrong": 4, "source": "hand grading"}],
+   "notes": "Wall 2550 s; 150 rows, 0 errors. Unchanged answers kept reference grades; 70 changed answers graded blind, all grade flips reviewed by hand.",
+   "grid": false,
+   "per_question": [],
+   "benchmark_version": "1.4"
+  },
   {
    "run": "main150-inst4b-t0",
    "label": "Qwen3-4B-Instruct-2507 4-bit, think off, temperature 0",
@@ -19548,6 +19593,16 @@
  ],
  "milestones": [
   {
+   "date": "2026-12-03",
+   "commit": "b86fa24",
+   "title": "Mac :8010 deployed at b86fa24 with temperature 0.2 kept; restart ended open sessions and the upload cache remained cleared for a first-time-upload demo."
+  },
+  {
+   "date": "2026-12-03",
+   "commit": "b0df8bb",
+   "title": "Trust-given-values prompt rule reverted on main."
+  },
+  {
    "date": "2026-12-02",
    "commit": "dcab302",
    "title": "Web display fixes deployed: standalone chunk-ids-used lines removed, NOT FOUND near-miss names cleaned and de-duplicated, plainer closing sentence on the direct 初沉池 answer, and cached uploads show Reused earlier processing instead of Processed in 0:00."
@@ -19734,7 +19789,7 @@
   }
  ],
  "findings": [
-  "Temperature scores on 150 were within about ±2 answers of run-to-run noise; misses moved with temperature as the reader rejected handed values (height not effective depth, calculated not actual, or chunk id absent). Q035 and Q155 were wrong and Q133 partial in every run.",
+  "Single 150-question runs at temperature 0.2 vary by about ±2 correct even with identical inputs, so one run cannot demonstrate a fix worth +2; the targeted questions are the evidence. Q035 and Q155 were wrong and Q133 partial in all seven earlier 150 runs; Q035 and Q155 were right after the code fixes, while Q133 remained partial on benchmark OCR without a phase digit.",
   "The 4B model does not reliably follow nuanced trust-given-values prompt rules: misses move rather than shrink; the prompt was rejected.",
   "main150-inst4b-v3 scored 144 / 4 / 2 on 150 at 2e385c3, versus 139 / 7 / 4 for main150-inst4b.",
   "On the M4, the benchmark LLM server crashed twice with Metal OOM when three ~7,000-token prompts ran at once; one request at a time was as fast (16.1 vs 16.7 s/question). Benchmarks now run one at a time; web LLM :8081 concurrency was lowered from 4 to 2.",
@@ -19842,7 +19897,8 @@
  ],
  "open_items": [
   "連通管 and 通氣管 labels need CAD/vector PDF or a rescan at >= 600 dpi.",
-  "Q133: add 單相/三相 from the parsed row when the answer drops it. Q155: answer the per-use people-count check from the computed sum. Both are better fixed in code than in the prompt.",
+  "Confirm Q133 單相 on a web upload; the code fix was checked offline against web upload OCR.",
+  "Frequent flippers Q026, Q034, Q037, Q044, Q099 and Q139 vary despite identical evidence ids and fact rows.",
   "The :8081 LLM server is not a launchd service and does not restart after reboot.",
   "The :8081 prompt cache grows unbounded while idle.",
   "Q111 remains a context gap; Q045 requires the reader to add its two retrieved components.",
