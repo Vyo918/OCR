@@ -58,11 +58,14 @@ def _rating_phase(formatted: str, contexts: list[str]) -> str:
     if len(phases) != 1:
         return formatted
     phase = phases.pop()
-    head = _head(formatted, rating.start(), phase)
-    if head is None:
-        return formatted
     name = "單相" if phase == "1" else "三相"
-    return head + name + " " + formatted[rating.start():]
+    out = formatted
+    for rating in reversed(ratings):
+        head = _head(out, rating.start(), phase)
+        if head is None:
+            return formatted
+        out = head + name + " " + out[rating.start():]
+    return out
 
 
 def _head(formatted: str, start: int, phase: str) -> str | None:
