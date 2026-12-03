@@ -308,6 +308,85 @@ def _direct(rows, query):
     return '\n'.join([head, *lines, tail])
 
 
+def _lookup_direct(rows, query):
+    """Answer only a single, explicitly named item and attribute."""
+    if query.intent != 'lookup' or query.pipe or len(query.indexes) > 1:
+        return None
+    attrs = {
+        'hp': r'(?:马力|hp)',
+        'power': r'(?:电源|电压)',
+        'bore': r'口径',
+        'flow': r'流量',
+        'head': r'扬程',
+        'air': r'(?:风量|出风量)',
+        'retention_time': r'(?:水力)?停留时间',
+        'effective_volume': r'(?:有效)?(?:容积|体积|容量)',
+        'effective_depth': r'(?:有效)?水深',
+        'label_depth': r'(?:有效)?水深',
+        'tank_dims': r'(?:规划)?尺寸',
+        'design_flow': r'设计水量',
+    }
+    sources = {'calc': '計算書', 'legend': '圖例', 'pump_table': '設備表',
+               'plan_label': '平面圖', 'plan_dims': '平面圖'}
+    candidates = [r for r in rows if r.get('attr') in attrs and r.get('source') in sources]
+    if not candidates:
+        return None
+    # Exact entity spelling and a complete question shape prevent fuzzy selection
+    # from turning a related item or a multi-attribute question into an answer.
+    matched = []
+    for r in candidates:
+        entity = _fold(r.get('entity'))
+        if not entity:
+            continue
+        idx = str(r.get('index') or '')
+        entity_pattern = re.escape(entity)
+        if idx and _fold(idx) not in entity:
+            folded_idx = _fold(idx)
+            if folded_idx.startswith('(') and folded_idx.endswith(')'):
+                number = re.escape(folded_idx[1:-1])
+                entity_pattern = (r'(?:第' + number + r'组' + entity_pattern + '|'
+                                  + entity_pattern + r'(?:' + re.escape(folded_idx) + r'|第' + number + r'组)?)')
+            else:
+                entity_pattern += re.escape(folded_idx)
+        attribute = attrs[r['attr']]
+        qualifier = r'(实际|设计)?'
+        pattern = (r'(?:(计算书|图例|平面图|设备表)(?:中|上|的)?)?'
+                   + entity_pattern + r'(?:的|每台的?|规格)?' + qualifier + attribute
+                   + r'(?:规格)?(?:是|为)?(?:多少|为何|什么)\??')
+        m = re.fullmatch(pattern, query.text)
+        if not m:
+            continue
+        source, qualified = m.groups()
+        if source and source != _fold(sources[r['source']]):
+            continue
+        if qualified and qualified not in _fold(r.get('label')):
+            continue
+        matched.append(r)
+    if not matched or len({(_fold(r.get('entity')), str(r.get('index') or '')) for r in matched}) != 1:
+        return None
+    if len({(r['attr'], _v(r)) for r in matched}) != 1 or not _v(matched[0]):
+        return None
+    # Do not hide contradictory rows just because their source or label differs.
+    item = _fold(matched[0].get('entity'))
+    comparable = [r for r in candidates if _fold(r.get('entity')) == item
+                  and r.get('attr') == matched[0]['attr']
+                  and str(r.get('index') or '') == str(matched[0].get('index') or '')]
+    if len({_v(r) for r in comparable}) != 1:
+        return None
+    r = matched[0]
+    citations = '、'.join(f'[{x["id"]}]' for x in matched)
+    source = '、'.join(dict.fromkeys(sources[x['source']] for x in matched))
+    value = _v(r)
+    if r['attr'] == 'tank_dims':
+        value = value.split('（有效容積', 1)[0]
+    entity = r['entity']
+    idx = str(r.get('index') or '')
+    if idx and _fold(idx) not in _fold(entity):
+        entity += idx
+    label = {'hp': '馬力', 'power': '電源', 'flow': '流量', 'head': '揚程'}.get(r['attr'], r.get('label') or r['attr'])
+    return f'{entity}的{label}為 {value} {citations}（{source}）。'
+
+
 def _sum_direct(query, computed):
     if not (re.search(r'相加|加总|合计|总计|总和', query.text)
             and re.search(r'一致|相符|符合|相同|吻合|等于|是否相等', query.text)):
@@ -436,4 +515,4 @@ def context(question, rows):
         lines.append('Computed by code from these rows (exact):')
         lines.extend('- ' + line for line in computed)
     return {'rows': shown, 'computed': computed, 'text': '\n'.join(lines),
-            'direct': _sum_direct(query, computed) or _direct(selected, query)}
+            'direct': _sum_direct(query, computed) or _direct(selected, query) or _lookup_direct(selected, query)}

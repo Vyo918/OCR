@@ -258,6 +258,46 @@ DIRECT_TEXT = ('初沉池共 6 槽，各槽有效容積：\n'
                '計算書 3 槽依計算書尺寸；(1-4)、(1-5)、(1-6) 依平面圖實測尺寸；(1-1)、(1-2)、(1-3) 在平面圖上未標尺寸，以計算書 3 槽的尺寸為準。')
 
 
+
+class SingleLookupTests(unittest.TestCase):
+    def test_single_named_pump_value_is_direct(self):
+        rows = [row(1, '污水泵B', 'hp', 2, 'pump_table', index='B', unit='HP')]
+        answer = factquery.context('污水泵B的馬力是多少？', rows)['direct']
+        self.assertIsNotNone(answer)
+        for part in ('2', 'HP', '[F001]', '設備表'):
+            self.assertIn(part, answer)
+
+    def test_power_preserves_phase_and_frequency(self):
+        rows = [row(1, '污水泵B', 'power', 220, 'pump_table', index='B',
+                    unit='V', phase=1, frequency=60)]
+        answer = factquery.context('污水泵B的電源是多少？', rows)['direct']
+        self.assertIn('單相 220V 60Hz', answer)
+        self.assertNotIn('泵BB', answer)
+
+    def test_multiple_indexed_items_are_not_one_item(self):
+        rows = [row(1, '初沉池', 'tank_dims', None, family='初沉池', index='(1)',
+                    L=2, W=3, H=4, D=3, volume=18),
+                row(2, '初沉池', 'tank_dims', None, family='初沉池', index='(2)',
+                    L=2, W=3, H=4, D=3, volume=18)]
+        self.assertIsNone(factquery.context('初沉池的尺寸是多少？', rows)['direct'])
+
+    def test_ambiguous_lookups_fall_back(self):
+        base = row(1, '污水泵B', 'hp', 2, 'pump_table', index='B', unit='HP')
+        other = row(2, '污水泵B', 'hp', 3, 'plan_label', index='B', unit='HP')
+        cases = [
+            ('污水泵B的馬力是多少？', [base, other]),
+            ('污水泵B的實際馬力是多少？', [base]),
+            ('污水泵B的設計馬力是多少？', [base]),
+            ('污水泵B的馬力合計是多少？', [base]),
+            ('污水泵B的馬力是否較大？', [base]),
+            ('污水處理泵B的馬力是多少？', [base]),
+            ('計算書中污水泵B的馬力是多少？', [base]),
+        ]
+        for question, rows in cases:
+            with self.subTest(question=question):
+                result = factquery.context(question, rows)
+                self.assertTrue(result is None or result['direct'] is None)
+
 class DirectAnswerTests(unittest.TestCase):
     def test_consistent_sized_count_gives_direct_answer(self):
         self.assertEqual(factquery.context('初沉池幾槽?體積各多少?', FactQueryTests.volume_rows(None))['direct'], DIRECT_TEXT)
