@@ -384,6 +384,7 @@ def _lookup_direct(rows, query):
     if idx and _fold(idx) not in _fold(entity):
         entity += idx
     label = {'hp': '馬力', 'power': '電源', 'flow': '流量', 'head': '揚程'}.get(r['attr'], r.get('label') or r['attr'])
+    label = re.sub(r'^(?:[A-Za-z]|\d+)\s*[.、．]\s*', '', label)
     return f'{entity}的{label}為 {value} {citations}（{source}）。'
 
 
