@@ -324,7 +324,32 @@ class Engine:
             ev = [c for d in self.docs for c in self.chunks if c["doc"] == d and c["kind"] in ("block", "section")]
         elif mode != "chunks":
             raise ValueError(f"DOCSEARCH_CONTEXT must be 'chunks' or 'sheet', not {mode!r}")
-        return "\n\n".join(f"<chunk id=\"{c['id']}\" kind=\"{c['kind']}\">\n{c['text']}\n</chunk>" for c in ev)
+        if os.environ.get("DOCSEARCH_COMPACT", "1") == "0":
+            return "\n\n".join(f"<chunk id=\"{c['id']}\" kind=\"{c['kind']}\">\n{c['text']}\n</chunk>" for c in ev)
+        seen = {}
+        blocks = []
+        for c in ev:
+            lines = c["text"].split("\n")
+            rendered = []
+            origin, count = None, 0
+            for line in lines:
+                source = seen.get(line) if line else None
+                if source != origin and count:
+                    rendered.append(f"({count} lines in {origin})")
+                    count = 0
+                if source:
+                    origin = source
+                    count += 1
+                else:
+                    origin = None
+                    rendered.append(line)
+            if count:
+                rendered.append(f"({count} lines in {origin})")
+            for line in lines:
+                if line:
+                    seen.setdefault(line, c["id"])
+            blocks.append(f"<chunk id=\"{c['id']}\" kind=\"{c['kind']}\">\n" + "\n".join(rendered) + "\n</chunk>")
+        return "\n\n".join(blocks)
 
     # ---------------------------------------------------------------- answer
     def expand(self, question: str) -> list[str]:
@@ -366,7 +391,19 @@ class Engine:
         block = f"\n\n{rr}" if rr else ""
         user = f"Document outline:\n{outline}\n\nEvidence chunks:\n{evidence}{block}\n\nQuestion: {question}"
         if fx:
-            user = f"Document outline:\n{outline}\n\nEvidence chunks:\n{evidence}\n\n{fx['text']}{block}\n\nQuestion: {question}"
+            fact_text = fx['text']
+            if os.environ.get("DOCSEARCH_COMPACT", "1") != "0":
+                evidence_lines = set(evidence.splitlines())
+                printed = {r['id']: r.get('text', '') for r in fx['rows']}
+                lines = fact_text.split('\n')
+                for i, line in enumerate(lines):
+                    row_id = line[1:].partition(']')[0] if line.startswith('[') else ''
+                    text = printed.get(row_id, '')
+                    suffix = ' | printed: ' + text
+                    if text and '\n' not in text and text in evidence_lines and line.endswith(suffix):
+                        lines[i] = line[:-len(suffix)] + ' | printed: (see evidence)'
+                fact_text = '\n'.join(lines)
+            user = f"Document outline:\n{outline}\n\nEvidence chunks:\n{evidence}\n\n{fact_text}{block}\n\nQuestion: {question}"
         return system, user
 
     def prepare(self, question: str, top: int = config.TOP_K) -> dict:
